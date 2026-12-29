@@ -17,6 +17,9 @@ node scripts/publish-plugin.mjs publish guest-app --repo <this clone> --key <fil
 Edit this clone, not the laid copy. A change comes with a note `versions.d/guest-app--<added|changed|fixed|removed>--<slug>.md`: French
 bullets, shown to the operator when they update. The version is set by `prepare`, never by hand.
 
+`tools/livret/` imports the first welcome booklet through the studio's API, once, from a terminal; it is not shipped. Its test:
+`node --test tools/livret/prompt.test.cjs`.
+
 Specification: `specs/plugins/plugin-repositories.md` in GuestFlow. The history before the first commit is there too.
 
 Licence: source available, all rights reserved ([LICENSE](LICENSE)).
