@@ -1,7 +1,7 @@
 {
   "id": "guest-app",
   "name": "Application clients",
-  "version": "1.36.0",
+  "version": "1.37.0",
   "description": "L’application « Mon séjour » des clients : livret d’accueil, portail, Soliomap et boutique du séjour.",
   "icon": "door",
   "group": "stay",
@@ -23,7 +23,7 @@
   ],
   "requires": [],
   "guestflow": ">=3.10.0",
-  "sdk": "^2.100.0",
+  "sdk": "^2.101.0",
   "changelog": {
     "1.27.1": [
       "Aucun changement visible : rangement interne.",
@@ -549,6 +549,10 @@
       "Photothèque : plusieurs photos envoyées à la fois, allégées avant l'envoi, et vidéos MP4 ou MOV (H.264).",
       "Page « Couchages » : les lits sont centrés dans chaque chambre et alignés d'une chambre à l'autre ; le type de lit s'affiche en entier sous le lit.",
       "Demande le SDK 2.100.0 de GuestFlow."
+    ],
+    "1.37.0": [
+      "Mise à jour des composants techniques de l’application clients et du Studio ; les titres du Studio sont légèrement plus resserrés.",
+      "Demande le SDK 2.101.0 de GuestFlow."
     ]
   }
 }

@@ -1,1 +1,0 @@
-- Mise à jour des composants techniques de l’application clients et du Studio ; les titres du Studio sont légèrement plus resserrés.
