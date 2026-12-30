@@ -24,9 +24,9 @@ function Line({ label, hint, value }) {
     <Box component="li" sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.5 }}>
       <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         {label}
-        {hint ? <Typography component="span" variant="caption" color="text.secondary">{` · ${hint}`}</Typography> : null}
+        {hint ? <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>{` · ${hint}`}</Typography> : null}
       </Typography>
-      {value ? <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography> : null}
+      {value ? <Typography variant="body2" sx={{ color: 'text.secondary', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography> : null}
     </Box>
   );
 }
@@ -54,7 +54,7 @@ function Detail({ stay, screens = false }) {
       {screens && stay.screensLabel ? <Typography variant="body2" sx={{ mb: 0.5 }}>{`Écrans : ${stay.screensLabel}`}</Typography> : null}
       {stay.contents.length
         ? <List>{stay.contents.map((c) => <Line key={c.key} label={c.label} hint={c.screenLabel} value={c.countLabel} />)}</List>
-        : <Typography variant="body2" color="text.secondary">Aucun contenu ouvert.</Typography>}
+        : <Typography variant="body2" sx={{ color: 'text.secondary' }}>Aucun contenu ouvert.</Typography>}
     </Box>
   );
 }
@@ -80,7 +80,7 @@ function Stays({ stays }) {
           <Card key={stay.key} variant="outlined">
             <CardContent sx={{ overflowWrap: 'anywhere' }}>
               <Typography variant="body1" sx={{ fontWeight: 700 }}>{stay.guest}</Typography>
-              <Typography variant="body2" color="text.secondary">{`${stay.lodging} · ${stay.datesLabel}`}</Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>{`${stay.lodging} · ${stay.datesLabel}`}</Typography>
               <Box sx={{ mt: 0.75 }}>{visits(stay)}</Box>
               {stay.lastVisitLabel ? <Typography variant="body2">{`Dernière visite : ${stay.lastVisitLabel}`}</Typography> : null}
               <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', justifyContent: 'space-between', mt: 1 }}>
@@ -139,7 +139,7 @@ function Report({ data }) {
           <Card key={label} variant="outlined">
             <CardContent>
               <Typography variant="kpiValue" component="p">{share ? `${value} (${share})` : value}</Typography>
-              <Typography variant="kpiLabel" component="p">{label}</Typography>
+              <Typography variant="kpiLabel" component="p" sx={{ color: 'text.secondary' }}>{label}</Typography>
             </CardContent>
           </Card>
         ))}
@@ -152,7 +152,7 @@ function Report({ data }) {
               <Box component="li" key={screen.key} sx={{ py: 0.5 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
                   <Typography variant="body2">{screen.label}</Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>{screen.valueLabel}</Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{screen.valueLabel}</Typography>
                 </Box>
                 <Box aria-hidden="true" sx={{ height: 6, borderRadius: 3, bgcolor: 'action.hover', overflow: 'hidden' }}>
                   <Box sx={{ height: '100%', width: `${screen.ratio * 100}%`, bgcolor: 'primary.main' }} />
@@ -165,7 +165,7 @@ function Report({ data }) {
           <Panel labelComponent="h2" label="Contenus les plus ouverts">
             {contents.opened.length
               ? <List>{contents.opened.map((c) => <Line key={c.key} label={c.label} hint={c.screenLabel} value={c.valueLabel} />)}</List>
-              : <Typography variant="body2" color="text.secondary">Aucun contenu ouvert.</Typography>}
+              : <Typography variant="body2" sx={{ color: 'text.secondary' }}>Aucun contenu ouvert.</Typography>}
           </Panel>
           {contents.unopened.length ? (
             <Panel labelComponent="h2" label="Jamais ouverts">
@@ -209,7 +209,7 @@ export default function UsagePage() {
           <ToggleButtonGroup exclusive value={months} onChange={(event, next) => { if (next) setMonths(next); }} aria-label="Période">
             {PERIODS.map((p) => <ToggleButton key={p.value} value={p.value} sx={{ minHeight: 44, flex: { xs: 1, sm: 'none' } }}>{p.label}</ToggleButton>)}
           </ToggleButtonGroup>
-          {data?.since ? <Typography variant="body2" color="text.secondary">{data.since}</Typography> : null}
+          {data?.since ? <Typography variant="body2" sx={{ color: 'text.secondary' }}>{data.since}</Typography> : null}
         </Stack>
         {error ? <ErrorAlert message={error.message} onRetry={load} /> : null}
         {!error && !data ? <LoadingState /> : null}
