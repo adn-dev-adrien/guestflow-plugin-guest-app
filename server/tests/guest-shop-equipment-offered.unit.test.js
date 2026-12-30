@@ -6,7 +6,7 @@ const fx = require('./guestOrderFixtures');
 const registry = require('../../sdk/registry');
 
 const {
-  addBath, addOption, db, hasHourly, isoPlus, openOrdering, seedStay, sell,
+  addBath, addOption, db, withoutHourly, isoPlus, openOrdering, seedStay, sell,
 } = fx;
 
 const ROBE = addOption({ id: 3860, title: 'Peignoir', priceType: 'per_stay', price: 5 });
@@ -28,7 +28,7 @@ async function open(propertyId) {
   return ctx;
 }
 
-test('a lodging that does not sell the article gets no equipment field; one that does gets it', { skip: !hasHourly }, async () => {
+test('a lodging that does not sell the article gets no equipment field; one that does gets it', { skip: withoutHourly }, async () => {
   for (const [propertyId, offered] of [[2, false], [1, true]]) {
     const ctx = await open(propertyId);
     try {
@@ -39,7 +39,7 @@ test('a lodging that does not sell the article gets no equipment field; one that
   }
 });
 
-test('an order with equipment 2 on a lodging that does not sell the article is refused; at 0 it passes; where it is sold it is billed', { skip: !hasHourly }, async () => {
+test('an order with equipment 2 on a lodging that does not sell the article is refused; at 0 it passes; where it is sold it is billed', { skip: withoutHourly }, async () => {
   const ctx = await open(2);
   try {
     const refused = await ctx.call('POST', '/public/v1/guest/orders/quote', { lines: lines(2) });

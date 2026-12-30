@@ -14,7 +14,7 @@ const paymentLinksModel = require('../../../domains/payments/models/paymentLinks
 const { toParisIso, wallClockToDate } = require('../../../domains/reservations/utils/stayWindow');
 
 const {
-  addBath, addOption, db, fakeProvider, hasHourly, isoPlus, openOrdering, seedStay, sell,
+  addBath, addOption, db, fakeProvider, withoutHourly, isoPlus, openOrdering, seedStay, sell,
 } = fx;
 
 const absent = (database, startAt, endAt) => database.prepare('INSERT INTO operator_absences (startAt, endAt) VALUES (?, ?)').run(startAt, endAt);
@@ -151,7 +151,7 @@ test('rule 12ter — leaving before the reopening: the shop refuses every articl
   }, { end: 2, absences: [{ startAt: `${D}T11:00`, endAt: `${NEXT}T12:00` }] });
 });
 
-test('rule 12ter — the closed shop still takes a cart of bath sessions, never an article beside them', { skip: !hasHourly }, async () => {
+test('rule 12ter — the closed shop still takes a cart of bath sessions, never an article beside them', { skip: withoutHourly }, async () => {
   await withShop('12:00', async ({ call }) => {
     const items = (await call('GET', '/public/v1/guest/shop')).body.data.categories.flatMap((c) => c.items);
     assert.equal(items.find((item) => item.id === BATH && item.kind === 'resource').unavailableReason, undefined);

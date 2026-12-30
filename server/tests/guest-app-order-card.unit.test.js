@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, endOfStayDetail, fakeProvider, hasHourly, historyOf, isoPlus, notesOf, openOrdering, optionLine, seedStay, sell,
+  addBath, addOption, db, endOfStayDetail, fakeProvider, withoutHourly, historyOf, isoPlus, notesOf, openOrdering, optionLine, seedStay, sell,
 } = fx;
 const { processPaidLink } = require('../../../domains/payments/utils/paymentPollRunner');
 const { buildPaymentEffectDeps } = require('../../../domains/payments/utils/paymentEffectDeps');
@@ -164,7 +164,7 @@ withCard('rule 35 (reading of 2026-11-13): while awaiting payment the order hold
   } finally {
     await neighbour.close();
   }
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withCard('rule 36: paid late on a slot taken meanwhile → paid_conflict, nothing on the fiche, the money « à rembourser » on the ledger with a history entry', async ({ stayId, call, card, api, clock, pushes }) => {
   const { orderId } = (await call('POST', '/public/v1/guest/orders', { lines: [{ kind: 'resource', id: BATH, sessions: [SLOT] }], payment: 'card' })).body.data;
@@ -189,7 +189,7 @@ withCard('rule 36: paid late on a slot taken meanwhile → paid_conflict, nothin
   assert.equal(page.statusLabel, 'Payée · à rembourser');
   await flush();
   assert.ok(pushes.some((p) => /à rembourser/.test(p.payload.body)), 'rule 36: the operator is pushed');
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withCard('rule 35 (reading of 2026-11-13): the fiche of another stay is not refused a slot a card order awaiting payment would take', async ({ call }) => {
   const controller = require('../../../domains/reservations/controllers/reservationsController');
@@ -201,4 +201,4 @@ withCard('rule 35 (reading of 2026-11-13): the fiche of another stay is not refu
   const body = toUpdateBody(reservationsModel.getByIdWithDetails(other));
   body.resources.push({ resourceId: BATH, quantity: 1, offered: false, inComplement: 0, sessions: [held] });
   assert.equal(controller.performUpdate(other, body).status, 200);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });

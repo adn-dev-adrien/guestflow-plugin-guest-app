@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, fakeProvider, hasHourly, isoPlus, notesOf, openOrdering, optionLine, seedStay, sell,
+  addBath, addOption, db, fakeProvider, withoutHourly, isoPlus, notesOf, openOrdering, optionLine, seedStay, sell,
 } = fx;
 const paymentLinksModel = require('../../../domains/payments/models/paymentLinksModel');
 
@@ -56,7 +56,7 @@ withCard('a card order awaiting payment reserves nothing — no price, no unit, 
   assert.equal(orderRow(first.body.data.orderId).total, 30, '2 h, the first offered');
   const quote = await call('POST', '/public/v1/guest/orders/quote', bath(slot('17:00', '18:00')));
   assert.equal(quote.body.data.total, 0, 'the offered hour is still there');
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withCard('the staff sees nothing of an unpaid card order: not in the lists, no push, no stock held; abandoned or expired, nothing either', async ({ call, base, pushes, api, clock }) => {
   const placed = (await call('POST', '/public/v1/guest/orders', { ...cider(2), payment: 'card' })).body.data.orderId;
@@ -101,7 +101,7 @@ for (const [name, firstPaid, hours] of [['the first placed is paid first', 'a', 
     assert.equal(notesOf(stayId).some((n) => n.ref === String(late)), false, 'nothing of it on the fiche');
     const obligation = db.prepare("SELECT origin, amountCents, status FROM refund_obligations WHERE paymentLinkId = ?").get(orderRow(late).paymentLinkId);
     assert.deepEqual([obligation.origin, obligation.amountCents, obligation.status], ['orderConflict', 3000, 'open']);
-  }, { skip: !hasHourly });
+  }, { skip: withoutHourly });
 }
 
 withCard('a note order is recorded at once: on the fiche, confirmed, and the staff sees it', async ({ stayId, call, base }) => {

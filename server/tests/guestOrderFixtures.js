@@ -6,7 +6,7 @@ process.env.DB_PATH = ':memory:';
 
 const { ORDER_SOURCE, ORDER_REFUND_LABELS } = require('../controllers/ordersController');
 const { NOTE_SOURCE, NOTE_REFUND_LABELS } = require('../controllers/noteController');
-const { applyPluginSchema, optionalPlugin } = require('../../sdk/testing');
+const { applyPluginSchema, optionalPlugin, skipWithout } = require('../../sdk/testing');
 const registry = require('../../sdk/registry');
 const { createContext } = require('../../sdk/createContext');
 const { startApi } = require('./guestAppFixtures');
@@ -164,4 +164,6 @@ const historyOf = (reservationId) => db.prepare('SELECT changedFields FROM reser
 module.exports = {
   addBath, addOption, db, endOfStayDetail, fakeProvider, historyOf, isoPlus, livePlugins, notesOf, openOrdering, optionLine, seedStay, sell,
   hasHourly: Boolean(createScheduler),
+  // `{ skip: withoutHourly }`: the reason names the plugin that is missing.
+  withoutHourly: skipWithout(['hourly-resources']),
 };

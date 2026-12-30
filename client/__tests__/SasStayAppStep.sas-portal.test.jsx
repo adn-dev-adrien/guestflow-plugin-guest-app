@@ -7,9 +7,11 @@ import { vi } from 'vitest';
 
 import { reservationsApi } from '../../../services/reservationsApi';
 import guestAppApi from '../guestAppApi';
-import { sasPayload, renderDialog, clickBtn } from '../../sas/__tests__/sasFixtures';
-import { previewLikeTheServer } from '../../sas/__tests__/sasPreviewFake';
 import { lacksPlugins } from '../../sdk/testing';
+
+// Loaded only where the sas plugin is laid: alone in the core kit, this file's tests are skipped (specs/plugins/plugin-core-kit.md rule 7).
+const { sasPayload, renderDialog, clickBtn } = Object.values(import.meta.glob('../../sas/__tests__/sasFixtures.jsx', { eager: true }))[0] || {};
+const { previewLikeTheServer } = Object.values(import.meta.glob('../../sas/__tests__/sasPreviewFake.js', { eager: true }))[0] || {};
 
 const api = { ...reservationsApi };
 
@@ -43,7 +45,7 @@ const noCaution = { reservation: { cautionAmount: 0 }, cleaning: { included: tru
 const both = { 'gate-access': { available: true }, 'guest-app': { available: true } };
 
 beforeEach(() => {
-  api.previewArrivalSas.mockImplementation(previewLikeTheServer(api));
+  if (previewLikeTheServer) api.previewArrivalSas.mockImplementation(previewLikeTheServer(api));
   vi.clearAllMocks();
   enabled.clear();
   api.getReservationWeatherAlerts.mockResolvedValue({ alerts: [] });

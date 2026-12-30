@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, endOfStayDetail, hasHourly, isoPlus, openOrdering, optionLine, seedStay, sell,
+  addBath, addOption, db, endOfStayDetail, withoutHourly, isoPlus, openOrdering, optionLine, seedStay, sell,
 } = fx;
 const { sellabilityOf } = require('../sellable');
 const controller = require('../../../domains/reservations/controllers/reservationsController');
@@ -83,7 +83,7 @@ withQuote('rule 25: the bath’s free hour is the engine’s — the first hour 
   const two = await quote(call, [{ kind: 'resource', id: BATH, sessions: [slot('11:00', '12:00'), slot('14:00', '15:00')] }]);
   assert.equal(two.body.data.total, 30);
   assert.equal(two.body.data.lines[0].sessions.length, 2);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withQuote('rule 29: the sessions of one order occupy the bath for each other — the overlapping one comes back unavailable, the rest is priced', async ({ call }) => {
   const res = await quote(call, [{ kind: 'resource', id: BATH, sessions: [slot('11:00', '12:00'), slot('11:00', '12:00', TOMORROW), slot('16:00', '17:00')] }]);
@@ -92,7 +92,7 @@ withQuote('rule 29: the sessions of one order occupy the bath for each other —
   assert.deepEqual(states, ['ok', 'taken', 'ok']);
   assert.equal(res.body.data.lines[0].sessions[1].reasonLabel, 'Ce créneau vient d’être pris');
   assert.equal(res.body.data.total, 30, 'two hours, the first one offered');
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withQuote('rule 30: a slot the operator places between the quote and the order is refused — 409 SLOT_TAKEN, nothing written', async ({ stayId, call }) => {
   const lines = [{ kind: 'resource', id: BATH, sessions: [slot('18:00', '19:00')] }];
@@ -104,7 +104,7 @@ withQuote('rule 30: a slot the operator places between the quote and the order i
   assert.equal(res.status, 409);
   assert.equal(res.body.error.code, 'SLOT_TAKEN');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM reservation_resources WHERE reservationId = ?').get(stayId).n, 0);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withQuote('rule 30: an order of bath hours writes the planning — the session on the stay’s line, its hours sold', async ({ stayId, call }) => {
   const res = await call('POST', '/public/v1/guest/orders', { lines: [{ kind: 'resource', id: BATH, sessions: [slot('11:00', '12:00'), slot('14:00', '15:00')] }], payment: 'note' });
@@ -113,7 +113,7 @@ withQuote('rule 30: an order of bath hours writes the planning — the session o
   assert.equal(line.quantity, 2);
   assert.deepEqual(JSON.parse(line.sessions).map((s) => s.start), ['11:00', '14:00']);
   assert.equal(endOfStayDetail(stayId).filter((l) => l.key === `res:${BATH}`).reduce((s, l) => s + l.amount, 0), 30);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withQuote('rule 27bis: the breakfast is priced per person and per morning by the engine; a morning out of the stay comes back unavailable', async ({ stayId, call }) => {
   const lines = [{ kind: 'breakfast', id: BREAKFAST, mornings: [isoPlus(1), isoPlus(2), isoPlus(6)], time: '09:00', persons: 2 }];
@@ -195,4 +195,4 @@ withQuote('edge case: the planning is the truth — a session of an order the op
   assert.equal((await call('GET', '/public/v1/guest/orders')).body.data.orders[0].notices, undefined);
   db.prepare("UPDATE reservation_resources SET sessions = ? WHERE reservationId = ? AND resourceId = ?").run(JSON.stringify([slot('15:00', '16:00')]), stayId, BATH);
   assert.deepEqual((await call('GET', '/public/v1/guest/orders')).body.data.orders[0].notices, ['Modifiée par l’équipe']);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });

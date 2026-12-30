@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, db, hasHourly, isoPlus, openOrdering, seedStay, sell,
+  addBath, db, withoutHourly, isoPlus, openOrdering, seedStay, sell,
 } = fx;
 
 const BATH = addBath({ id: 3851, freeMinutes: { 1: 60 } });
@@ -15,7 +15,7 @@ sell('resource', BATH);
 const DAY = isoPlus(6);
 
 ['direct', 'booking'].forEach((platform, index) => {
-  test(`rule 98 — ${platform} stay: the free hour and a paid hour are quoted and written, the line a shop line collected at the arrival`, { skip: !hasHourly }, async () => {
+  test(`rule 98 — ${platform} stay: the free hour and a paid hour are quoted and written, the line a shop line collected at the arrival`, { skip: withoutHourly }, async () => {
     const stayId = seedStay({ start: 5, end: 9, checkedIn: 0, platform });
     const ctx = await openOrdering(stayId);
     try {

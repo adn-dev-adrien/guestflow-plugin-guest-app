@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, fakeProvider, hasHourly, isoPlus, openOrdering, seedStay, sell,
+  addBath, addOption, fakeProvider, withoutHourly, isoPlus, openOrdering, seedStay, sell,
 } = fx;
 const { memorySettings } = require('..');
 const labels = require('../orderLabels');
@@ -126,7 +126,7 @@ withShop('rule 41ter: a self-service order carries no time; the bath keeps its o
   const order = (await call('GET', `/public/v1/guest/orders/${bath.body.data.orderId}`)).body.data;
   assert.equal(order.promise, null);
   assert.deepEqual(order.extraPromises, [`Bain nordique — ${labels.dayLabel(tomorrow)}, 20 h, il sera chaud`]);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withShop('rule 41ter: a time moved at payment is stated once, by the card chip; the « Livraison décalée » notice says only that it moved', async ({ call, card, clock }) => {
   const { at } = await firstSlot(call, [{ kind: 'option', id: WOOD }]);
