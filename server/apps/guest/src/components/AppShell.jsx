@@ -17,6 +17,7 @@ import DemoBar from './DemoBar';
 import { useModules, useSession } from '../hooks/useSession';
 import { useCart } from '../hooks/useCart';
 import { useOnline } from '../hooks/useOnline';
+import { recordView } from '../hooks/useUsage';
 import { useT } from '../i18n';
 import { hasEnded } from '../utils/stayState';
 
@@ -54,7 +55,7 @@ export default function AppShell({ children, layout, appName }) {
   const gate = me && (me.tiles || []).find((tile) => tile.key === 'gate' && !tile.locked);
   const tabs = tabsOf(has, gate, { session: Boolean(me && me.kind === 'session') });
   const openGate = () => {
-    if (gate.state === 'active' && gate.url) window.open(gate.url, '_blank', 'noopener');
+    if (gate.state === 'active' && gate.url) { recordView('gate'); window.open(gate.url, '_blank', 'noopener'); }
     else if (gate.state === 'demo') navigate('/', { state: { open: 'gate' } });
   };
   const items = tabs.map((tab) => (tab.action ? (

@@ -69,6 +69,8 @@ const DECLARED = Object.freeze([
     key: 'evPricePerKwh',
     validate: (v) => (v === null || v === '' || priceCentsOf(v) !== null ? null : 'Entre 0,01 € et 2,00 € le kWh, au centime près.'),
   },
+  // specs/guest-app/guest-app-usage.md rule 14 — the day of the first recorded view, written once by the plugin.
+  { key: 'usageSince', internal: true, validate: (v) => (v === null || /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? null : 'Date invalide.') },
   { key: 'pickupPlace', validate: (v) => (v === null || String(v).length <= MAX_PICKUP_PLACE ? null : `Le lieu de retrait fait au plus ${MAX_PICKUP_PLACE} caractères.`) },
 ]);
 

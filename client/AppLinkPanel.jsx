@@ -1,7 +1,7 @@
 /**
  * AppLinkPanel — the one block that hands a guest the link of their app, for a stay (« Mon séjour ») and an outside bath session
  * (« Mon bain ») alike (specs/guest-app/guest-app-link-email.md rules 3-6): a line saying what the app is for, the QR, then the same
- * buttons everywhere — « Partager » (the native share sheet, else « Copier le lien »), « Ouvrir » (the app in a new tab),
+ * buttons everywhere — « Partager » (the native share sheet, else « Copier le lien »), « Ouvrir » (the app in a new tab, marked as the staff's so it records no usage),
  * « Régénérer le lien » (confirmed first: the old link and every session opened from it stop at once) and « Envoyer par e-mail »
  * (confirmed first, naming the address; disabled but focusable with its reason when the client has no address).
  * The server reads, regenerates and sends; the panel prints what it answers and never judges a link or an address.
@@ -192,7 +192,8 @@ export default function AppLinkPanel({ source, initialLink = null, fallback = nu
         <Button
           variant="outlined"
           component="a"
-          href={link.url}
+          // specs/guest-app/guest-app-usage.md rule 6 — the staff's own visits do not count; only « Ouvrir » carries the mark.
+          href={`${link.url}?equipe=1`}
           target="_blank"
           rel="noopener noreferrer"
           startIcon={<OpenInNewIcon />}

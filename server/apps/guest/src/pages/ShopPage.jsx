@@ -20,6 +20,7 @@ import PendingPaymentBanner from '../components/PendingPaymentBanner';
 import CartBody from '../components/CartBody';
 import { useCart, lineKey } from '../hooks/useCart';
 import { useSession } from '../hooks/useSession';
+import { useView } from '../hooks/useUsage';
 import { useLoad } from '../hooks/useLoad';
 import { useLayout } from '../hooks/useLayout';
 import { useOnline } from '../hooks/useOnline';
@@ -58,6 +59,8 @@ export default function ShopPage() {
   const shop = useShop();
   const [sheet, setSheet] = useState(null);
   const [activeCat, setActiveCat] = useState(null);
+  // specs/guest-app/guest-app-usage.md rule 2 — the article opened; a breakfast is an option of the catalogue.
+  useView(sheet ? 'shop' : null, sheet ? `${sheet.item.kind === 'resource' ? 'resource' : 'option'}:${sheet.item.id}` : null);
   const scroller = useRef(null);
   const readOnly = !shop.data || !shop.data.open;
 

@@ -317,12 +317,30 @@ const EV_TABLES_SQL = `
   );
 `;
 
+// specs/guest-app/guest-app-usage.md §5.
+const VIEWS_SQL = `
+  CREATE TABLE IF NOT EXISTS guest_app_views (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    stayRef    TEXT NOT NULL,
+    propertyId INTEGER,
+    resourceId INTEGER,
+    phase      TEXT NOT NULL CHECK (phase IN ('before', 'during', 'after')),
+    screen     TEXT NOT NULL,
+    detail     TEXT,
+    viewedAt   TEXT NOT NULL,
+    visitCount INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_guest_app_views_stay ON guest_app_views(stayRef);
+  CREATE INDEX IF NOT EXISTS idx_guest_app_views_viewed ON guest_app_views(viewedAt);
+`;
+
 const TABLES = Object.freeze([
   'guest_app_lodgings', 'guest_app_items', 'guest_app_stock_counts', 'guest_app_service_hours', 'guest_app_service_exceptions',
   'guest_sessions', 'guest_stay_links', 'guest_booklet_pages', 'guest_booklet_placements', 'guest_booklet_blocks',
   'guest_booklet_versions', 'guest_media', 'guest_orders', 'guest_home_blocks', 'guest_app_places', 'guest_demo_links',
   'guest_arrival_times', 'guest_bath_shifts', 'guest_arrival_saves', 'guest_session_links', 'guest_app_bath_spaces', 'guest_app_subject_values',
   'guest_arrival_signals', 'guest_bed_assignments', 'guest_overflow_links', 'guest_ev_charges', 'guest_ev_session', 'guest_estate_cards',
+  'guest_app_views',
 ]);
 
 // specs/guest-app/guest-app-party-and-beds.md §5 — the beds a guest placed on the plan of the lodging, one row per stay, no foreign key (a deactivated plugin keeps its rows, rule 22).
@@ -426,6 +444,7 @@ const MIGRATIONS = Object.freeze([
   },
   { name: 'guest_ev_charging_v1', up: (db) => db.exec(EV_TABLES_SQL) },
   { name: 'guest_estate_map_v1', up: estateMapUp },
+  { name: 'guest_app_views_v1', up: (db) => db.exec(VIEWS_SQL) },
 ]);
 
 module.exports = { MIGRATIONS, TABLES, EV_TABLES_SQL };

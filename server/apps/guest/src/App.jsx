@@ -13,6 +13,7 @@ import { LangContext, useT } from './i18n';
 import { SessionProvider, useModules, useSession } from './hooks/useSession';
 import { CartProvider } from './hooks/useCart';
 import { useLayout } from './hooks/useLayout';
+import { screenOf, useReturnView, useView } from './hooks/useUsage';
 import { InAppHistory } from './hooks/useInAppHistory';
 import { ToastProvider } from './components/Toast';
 import AppShell from './components/AppShell';
@@ -116,6 +117,13 @@ function Root() {
   const { pathname } = useLocation();
   const bare = !session.me || pathname.startsWith('/s/') || pathname.startsWith('/a/') || pathname.startsWith('/l/') || pathname.startsWith('/d/') || pathname.startsWith('/b/') || pathname === '/retrouver';
 
+  // specs/guest-app/guest-app-usage.md rule 1 — recorded here, not in the pages, which the studio's preview renders too.
+  const { has } = useModules();
+  const shown = screenOf(pathname, has);
+  const screen = session.me && !bare ? shown.screen : null;
+  useView(screen, shown.detail);
+  useReturnView(screen, shown.detail, session.me);
+
   useEffect(() => { document.documentElement.lang = session.lang; }, [session.lang]);
   // Rule 18 — a session is « Mon bain », never « Mon séjour »: the tab reads the brand of the session (the same word in both languages).
   const inSession = Boolean(session.me && session.me.kind === 'session');
@@ -126,7 +134,6 @@ function Root() {
   }, [vars]);
 
   // Rule 9 — the page and its map are fetched at idle once the lodging shows « Pratique », so they are in hand when the network is not.
-  const { has } = useModules();
   const placesShown = Boolean(session.me) && has('places');
   useEffect(() => {
     if (!placesShown) return undefined;

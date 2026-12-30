@@ -124,9 +124,13 @@ function buildSessionController({
   }
 
   /** Rule 4 — the same device, the same stay, the same phase: its session goes on. */
-  function reusable(req, { propertyId, reservationId, mode }) {
+  function reusable(req, {
+    propertyId, reservationId, mode, stayLinkId,
+  }) {
     const current = guestSession.load(req);
     if (!current || current.demo || current.session.propertyId !== propertyId) return null;
+    // A visitor session names its stay by its link alone: the poster's, or another ended stay's, is not reused.
+    if (reservationId === null && current.session.stayLinkId !== stayLinkId) return null;
     return current.session.reservationId === reservationId && current.mode === mode ? current : null;
   }
 
@@ -135,7 +139,9 @@ function buildSessionController({
   }) {
     const at = now();
     const named = { stay, lang: languageOf(req, stay) };
-    const again = reusable(req, { propertyId: lodging.propertyId, reservationId, mode });
+    const again = reusable(req, {
+      propertyId: lodging.propertyId, reservationId, mode, stayLinkId,
+    });
     if (again) {
       guestSession.setCookie(res, again.token, new Date(again.session.expiresAt));
       return answer(res, {

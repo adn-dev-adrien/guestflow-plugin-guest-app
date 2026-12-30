@@ -37,7 +37,7 @@ test.each(CASES)('%s — the same four buttons around the QR', async (name, make
   expect(await screen.findByAltText(alt)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Copier le lien|Partager/ })).toBeInTheDocument();
   const open = screen.getByRole('link', { name: 'Ouvrir' });
-  expect([open.getAttribute('href'), open.getAttribute('target'), open.getAttribute('rel')]).toEqual([link.url, '_blank', 'noopener noreferrer']);
+  expect([open.getAttribute('href'), open.getAttribute('target'), open.getAttribute('rel')]).toEqual([`${link.url}?equipe=1`, '_blank', 'noopener noreferrer']);
   expect(screen.getByRole('button', { name: 'Régénérer le lien' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Envoyer par e-mail' })).toBeInTheDocument();
 });

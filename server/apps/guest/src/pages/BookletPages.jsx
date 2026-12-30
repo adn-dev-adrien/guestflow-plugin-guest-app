@@ -21,6 +21,7 @@ import { useSession } from '../hooks/useSession';
 import { useLoad } from '../hooks/useLoad';
 import { useLayout } from '../hooks/useLayout';
 import { useActions } from '../hooks/useActions';
+import { useView } from '../hooks/useUsage';
 import { api } from '../services/api';
 import { warmBooklet } from '../services/warmBooklet';
 import { useT } from '../i18n';
@@ -158,6 +159,9 @@ export default function BookletScreen() {
   useEffect(() => { if (index.data) warmBooklet(index.data, lang); }, [index.data, lang]);
   const open = (s) => navigate(`/livret/${encodeURIComponent(s)}`);
   const first = useMemo(() => (index.data && index.data.pages[0] ? index.data.pages[0].slug : null), [index.data]);
+
+  // specs/guest-app/guest-app-usage.md rule 2 — the wide layout opens the first page by itself: the address does not name it.
+  useView(layout.wide && !slug && first ? 'booklet' : null, first);
 
   if (!index.data) {
     return (
