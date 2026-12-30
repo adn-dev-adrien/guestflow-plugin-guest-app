@@ -1,2 +1,0 @@
-- La notification d’une commande dit « Achat boutique — prénom et nom du client », puis le logement et, sur la ligne suivante, ce qui a été acheté.
-- Les dates du séjour y figurent tant qu’il n’a pas commencé (heure d’arrivée prévue).
