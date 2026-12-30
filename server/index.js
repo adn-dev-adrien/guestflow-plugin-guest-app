@@ -36,6 +36,8 @@ const createPlacesModel = require('./models/placesModel');
 const createEstateCardsModel = require('./models/estateCardsModel');
 const createNotePaymentsModel = require('./models/notePaymentsModel');
 const createEvChargesModel = require('./models/evChargesModel');
+const createViewsModel = require('./models/viewsModel');
+const { buildUsageController } = require('./controllers/usageController');
 const { alertPush } = require('./stock');
 const mediaFiles = require('./media');
 const { parisDate } = require('./currentStay');
@@ -212,6 +214,7 @@ function buildGuestApi({
   const onlineEstateCards = () => estateCards().countPublished();
   const notePayments = once(() => createNotePaymentsModel(db()));
   const evCharges = once(() => createEvChargesModel(db()));
+  const views = once(() => createViewsModel(db()));
   const fulfilment = () => settings.fulfilmentOf((key) => settingsStore().get(key));
 
   /** Rule 37quater — the low / out pushes a move of the stock made due, each once until the next restock. Best effort. */
@@ -505,6 +508,10 @@ function buildGuestApi({
       : controller.factsOf({ propertyId: Number(id), wifi: values.wifi || {}, contacts: establishmentFacts.guestContactsOf(db()) })),
   });
   const ordersAdmin = buildOrdersAdminController({ orders, stays, lodgings, now, settleGoneSessions: cancelOrdersOfGoneSessions, bookingOf: (bookingId) => { const offer = bookingAccess(); return offer ? offer.sessionOf(bookingId) : null; } });
+  // specs/guest-app/guest-app-usage.md — the views of the app, their report and the daily detach.
+  const usage = buildUsageController({
+    views, stays, stayLinks, lodgings, bathSpaces, booklet, estateCards, places: placesModel, items, bookingAccess, settingsStore, now,
+  });
   return {
     // specs/pricing/hourly-absences.md rule 16 — the orders to deliver inside an absence being entered.
     absenceImpact: (range) => absenceImpact.impactOf(range, {
@@ -515,7 +522,7 @@ function buildGuestApi({
     publicRouter: buildPublicRouter({
       controller, shop, orders: orderBook, arrivalTime, booklet: buildBookletController({ resolver, guestSession, lodgings }), guestSession, limiters, appName,
       manifestModules: () => lodgings().listEnabled().flatMap((l) => stayModules.readModules(l.modules).filter((m) => m.on).map((m) => m.key)),
-      home, places, note, bath, arrivalSignal, babyBed, bedPlan: bedPlanRoutes, party, stayCode, evCharge, estate,
+      home, places, note, bath, arrivalSignal, babyBed, bedPlan: bedPlanRoutes, party, stayCode, evCharge, estate, usage,
     }),
     adminRouter: buildAdminRouter({
       lodgings: lodgingsController,
@@ -526,7 +533,7 @@ function buildGuestApi({
       bathAdmin,
       stayLinks: links,
       orders: { ...ordersAdmin, amend: arrivalOrders.amend, cancel: arrivalOrders.cancel },
-      home, places, arrivalTime, arrivalSignal, bedPlan: bedPlanRoutes, evCharge, estate,
+      home, places, arrivalTime, arrivalSignal, bedPlan: bedPlanRoutes, evCharge, estate, usage,
       subjects: buildStudioSubjectsController({ engine: studioEngine }),
     }),
     // specs/guest-app/guest-app-home-automation.md rule 4 — what the house is asked to send.
@@ -541,6 +548,7 @@ function buildGuestApi({
     releaseEv: (reservationId, options) => evCharging().release(reservationId, options),
     observeEv: () => evSessions().observe(),
     sessions,
+    detachViews: usage.detach,
     // specs/guest-app/guest-app-bath-session-access.md rules 3-4, 13 — the link of an outside booking, and its fiche routes.
     sessionAppUrl: bathAdmin.emailUrl,
     gateSessions,
@@ -789,7 +797,7 @@ function register(ctx) {
     name: 'session-purge',
     intervalMs: DAY_MS,
     bootDelayMs: 200 * 1000,
-    run: async () => { api.sessions().purgeExpired(new Date()); },
+    run: async () => { api.sessions().purgeExpired(new Date()); api.detachViews(); },
   });
 
   ctx.data({
@@ -812,6 +820,8 @@ function register(ctx) {
       const orders = count('guest_orders');
       if (orders) lines.push({ label: orders > 1 ? `${orders} commandes clients` : '1 commande client', count: orders });
       const sessions = count('guest_sessions');
+      const views = count('guest_app_views');
+      if (views) lines.push({ label: views > 1 ? `${views} écrans consultés` : '1 écran consulté', count: views });
       if (sessions) lines.push({ label: sessions > 1 ? `${sessions} sessions clients` : '1 session client', count: sessions });
       return lines;
     },

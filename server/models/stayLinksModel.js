@@ -61,6 +61,9 @@ function createStayLinksModel(db) {
     return row || null;
   }
 
+  /** The stay a link names, whatever the stay became (usage views of an ended stay). */
+  const reservationOf = (id) => db.prepare('SELECT reservationId FROM guest_stay_links WHERE id = ?').get(Number(id))?.reservationId ?? null;
+
   const isLive = (id) => Boolean(db.prepare('SELECT 1 FROM guest_stay_links WHERE id = ? AND revokedAt IS NULL').get(Number(id)));
 
   /** Whether the stay's client has an address the reminder e-mails can reach (rule 9bis b). */
@@ -75,7 +78,7 @@ function createStayLinksModel(db) {
   };
 
   return {
-    clientEmail, clientHasEmail, ensure, findLiveByToken, isLive, regenerate,
+    clientEmail, clientHasEmail, ensure, findLiveByToken, isLive, regenerate, reservationOf,
   };
 }
 

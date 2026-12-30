@@ -106,6 +106,15 @@ function createGuestLimiters() {
       skipFailedRequests: true,
       message: tooMany('tooManyArrival'),
     }),
+    // specs/guest-app/guest-app-usage.md §4.1 — the views of one session, counted apart so that they never eat the app's own budget.
+    views: rateLimit({
+      keyGenerator: (req) => `guest-session:${req.guest.session.id}`,
+      windowMs: FIFTEEN_MIN,
+      max: 300,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: tooMany('tooManyRequests'),
+    }),
     cardOrder: rateLimit({
       keyGenerator: stayKey,
       skip: (req) => !(req.body && req.body.payment === 'card'),
