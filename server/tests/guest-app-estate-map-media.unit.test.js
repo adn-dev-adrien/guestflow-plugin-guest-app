@@ -118,8 +118,10 @@ test('rule 28: all or nothing, every refusal at its field', () => withApi(async 
 
 test('rule 28: a declared size over the cap is refused before anything is extracted', () => withApi(async (ctx) => {
   const zip = await recipeZip(RECIPE);
-  // The central directory's uncompressed size of the first entry, forged to 300 MB.
-  zip.writeUInt32LE(300 * 1024 * 1024, zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 24);
+  // The central directory's first entry, forged to 300 MB uncompressed; as stored, since fflate 0.8.4 refuses an impossible deflate ratio itself.
+  const entry = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  zip.writeUInt16LE(0, entry + 10);
+  zip.writeUInt32LE(300 * 1024 * 1024, entry + 24);
   const out = await importZip(ctx, zip);
   assert.deepEqual([out.status, out.body.errors[0].message], [422, 'Archive trop lourde : 200 Mo au plus.']);
 }));

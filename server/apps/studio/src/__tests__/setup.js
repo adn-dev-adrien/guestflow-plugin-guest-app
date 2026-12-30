@@ -7,6 +7,10 @@ configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => { cleanup(); });
 
+// jsdom 31.1 ships `matchMedia`, answered for a 1024 px window, and a `setPointerCapture` that throws on the pointers of `fireEvent`:
+// without them, as before, a test that needs a width or a capture stubs its own (same fix as client/src/setupTests.js).
+delete window.matchMedia;
+delete Element.prototype.setPointerCapture;
 if (!window.matchMedia) {
   window.matchMedia = vi.fn((query) => ({
     matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
