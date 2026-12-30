@@ -24,6 +24,8 @@ const guestAppApi = {
   saveItem: (kind, id, patch) => call(`/items/${kind}/${id}`, { method: 'PUT', body: patch }),
   // Rule 37quater — the tracked articles' stock, for the fiche's non-blocking « Stock : épuisé ».
   getStock: () => call('/stock'),
+  // specs/guest-app/guest-app-usage.md §4.3 — « Utilisation de l'appli », over 1, 3 or 12 months.
+  getUsage: (months) => call(`/usage?months=${months}`),
   // Rule 58 — the app settings through the plugin's own route, the only one that writes the guest host: it refuses
   // GuestFlow's own address.
   getSettings: () => call('/studio/settings'),

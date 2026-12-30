@@ -55,11 +55,13 @@ export const OFFLINE = Object.freeze({ offline: true });
  */
 export function stubApi(routes) {
   const calls = [];
+  // The usage views are logged apart: a suite counting what a gesture sends counts no view.
+  const views = [];
   const fetchStub = vi.fn((url, init = {}) => {
     const method = (init.method || 'GET').toUpperCase();
     const path = String(url).replace(/^\/public\/v1\/guest/, '').split('?')[0];
     const body = init.body ? JSON.parse(init.body) : undefined;
-    calls.push({ method, path, body, url: String(url) });
+    (path === '/views' ? views : calls).push({ method, path, body, url: String(url) });
     const key = Object.keys(routes).find((k) => {
       const [m, p] = k.split(' ');
       return m === method && (p === path || (p.endsWith('*') && path.startsWith(p.slice(0, -1))));
@@ -72,7 +74,7 @@ export function stubApi(routes) {
     return json(200, { data: answer });
   });
   vi.stubGlobal('fetch', fetchStub);
-  return { calls, fetchStub };
+  return { calls, views, fetchStub };
 }
 
 export function renderApp(path = '/') {

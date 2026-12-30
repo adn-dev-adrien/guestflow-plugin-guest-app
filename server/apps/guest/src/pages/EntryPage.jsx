@@ -13,7 +13,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import Photo from '../components/Photo';
 import ErrorAlert from '../components/ErrorAlert';
+import { STAFF_MARK } from '../hooks/useUsage';
 import { api } from '../services/api';
+import { device } from '../services/device';
 import { useSession } from '../hooks/useSession';
 import { StayPendingScreen, UnknownCodeScreen } from './GateScreens';
 import { useT } from '../i18n';
@@ -30,12 +32,15 @@ export default function EntryPage({ kind }) {
   useEffect(() => { api.establishmentName().then(setName); }, []);
 
   const onCard = kind === 'stay' && query.get('ouvrir') === 'venir';
+  const staff = query.get('equipe') === '1';
 
   const [refused, setRefused] = useState(null);
 
   const open = useCallback(() => {
     setOffline(null);
     setRefused(null);
+    // specs/guest-app/guest-app-usage.md rule 6 — kept before the session opens, so before the first view.
+    if (staff) device.set(STAFF_MARK, true);
     if (kind === 'code') {
       api.stayCode(params.code.toUpperCase()).then(({ stayToken }) => navigate(`/s/${stayToken}`, { replace: true }), (err) => {
         if (err.code === 'STAY_PENDING') setRefused('pending');
@@ -49,7 +54,7 @@ export default function EntryPage({ kind }) {
       if (error && error.code === 'NETWORK') setOffline(error);
       else navigate('/', { replace: true, state: onCard ? { open: 'venir' } : null });
     });
-  }, [kind, params.token, params.code, onCard, enter, navigate]);
+  }, [kind, params.token, params.code, onCard, staff, enter, navigate]);
 
   useEffect(() => {
     if (started.current || kind === 'none') return;

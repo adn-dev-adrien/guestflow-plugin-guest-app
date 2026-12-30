@@ -98,6 +98,14 @@ export async function request(method, path, options = {}) {
 }
 
 export const api = {
+  // specs/guest-app/guest-app-usage.md rule 7 — outside `request`: a lost or refused view reopens no session and shows nothing.
+  view: (screen, detail) => {
+    try {
+      fetch(`${BASE}/views`, {
+        method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ screen, detail }),
+      })?.catch(() => {});
+    } catch { /* lost */ }
+  },
   openStay: (stayToken) => once('POST', '/sessions', { body: { stayToken } }),
   // specs/guest-app/guest-app-bath-session-access.md — « Mon bain »: an outside booking's link opens a session; its card, and the extension of one hour (Idempotency-Key).
   openSession: (sessionToken) => once('POST', '/sessions', { body: { sessionToken } }),

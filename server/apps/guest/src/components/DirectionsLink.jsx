@@ -9,12 +9,14 @@
  */
 import { useRef } from 'react';
 import Icon from './Icon';
+import { recordView } from '../hooks/useUsage';
 import { isAppleDevice, openDirectionsOnApple } from '../utils/openDirections';
 
 export default function DirectionsLink({ links, className = 'btn', icon = 'nav', children }) {
   const running = useRef(false);
   if (!links || !links.google) return null;
   const onClick = (event) => {
+    recordView('directions');
     if (!isAppleDevice()) return;
     event.preventDefault();
     if (running.current) return;

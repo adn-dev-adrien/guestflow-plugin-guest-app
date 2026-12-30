@@ -13,6 +13,7 @@ import { LangContext, useT } from './i18n';
 import { SessionProvider, useModules, useSession } from './hooks/useSession';
 import { CartProvider } from './hooks/useCart';
 import { useLayout } from './hooks/useLayout';
+import { screenOf, useView } from './hooks/useUsage';
 import { InAppHistory } from './hooks/useInAppHistory';
 import { ToastProvider } from './components/Toast';
 import AppShell from './components/AppShell';
@@ -115,6 +116,10 @@ function Root() {
   const vars = useMemo(() => cssVars(register), [register]);
   const { pathname } = useLocation();
   const bare = !session.me || pathname.startsWith('/s/') || pathname.startsWith('/a/') || pathname.startsWith('/l/') || pathname.startsWith('/d/') || pathname.startsWith('/b/') || pathname === '/retrouver';
+
+  // specs/guest-app/guest-app-usage.md rule 1 — recorded here, not in the pages, which the studio's preview renders too.
+  const shown = screenOf(pathname);
+  useView(session.me && !bare ? shown.screen : null, shown.detail);
 
   useEffect(() => { document.documentElement.lang = session.lang; }, [session.lang]);
   // Rule 18 — a session is « Mon bain », never « Mon séjour »: the tab reads the brand of the session (the same word in both languages).

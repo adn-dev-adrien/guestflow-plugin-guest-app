@@ -38,6 +38,7 @@ import EndedHome, { DEFAULT_HERO } from '../components/EndedHome';
 import { useToast } from '../components/Toast';
 import { useModules, useSession } from '../hooks/useSession';
 import { useActions } from '../hooks/useActions';
+import { recordView, useView } from '../hooks/useUsage';
 import { useLoad } from '../hooks/useLoad';
 import { useLayout } from '../hooks/useLayout';
 import { useSessionCard } from '../hooks/useSessionCard';
@@ -67,6 +68,8 @@ export default function HomePage() {
   const { has } = useModules();
   const { openSoliomap, soliomapEmbedded } = useActions();
   const [sheet, setSheet] = useState(null);
+  // specs/guest-app/guest-app-usage.md rule 1 — the two tiles that answer with a sheet, not a screen.
+  useView(sheet === 'wifi' || sheet === 'contacts' ? sheet : null);
   const [refused, setRefused] = useState(null);
   const [shiftCard, setShiftCard] = useState(null);
   const [bedDone, setBedDone] = useState(null);
@@ -101,7 +104,7 @@ export default function HomePage() {
   const gateInfo = gateInMe ? gateTile : gate.data;
   const gateState = gateInfo ? gateInfo.state : null;
   const openGate = () => {
-    if (gateInfo && gateInfo.state === 'active' && gateInfo.url) window.open(gateInfo.url, '_blank', 'noopener');
+    if (gateInfo && gateInfo.state === 'active' && gateInfo.url) { recordView('gate'); window.open(gateInfo.url, '_blank', 'noopener'); }
     // Demo mode rule 12 — the fictitious gate opens an in-app sheet, never the gate app.
     if (gateInfo && gateInfo.state === 'demo') setSheet('gate');
   };
