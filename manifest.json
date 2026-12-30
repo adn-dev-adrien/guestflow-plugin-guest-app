@@ -1,7 +1,7 @@
 {
   "id": "guest-app",
   "name": "Application clients",
-  "version": "1.37.0",
+  "version": "1.38.0",
   "description": "L’application « Mon séjour » des clients : livret d’accueil, portail, Soliomap et boutique du séjour.",
   "icon": "door",
   "group": "stay",
@@ -24,7 +24,7 @@
   ],
   "requires": [],
   "guestflow": ">=3.10.0",
-  "sdk": "^2.101.0",
+  "sdk": "^2.102.0",
   "changelog": {
     "1.27.1": [
       "Aucun changement visible : rangement interne.",
@@ -554,6 +554,12 @@
     "1.37.0": [
       "Mise à jour des composants techniques de l’application clients et du Studio ; les titres du Studio sont légèrement plus resserrés.",
       "Demande le SDK 2.101.0 de GuestFlow."
+    ],
+    "1.38.0": [
+      "Nouvelle page « Utilisation de l’appli » (administrateur) : quels séjours ont ouvert l’application, les écrans et les contenus consultés, ce que personne n’ouvre.",
+      "L’application enregistre les écrans affichés ; le nom du client reste attaché jusqu’à 30 jours après le départ.",
+      "« Ouvrir », dans la fenêtre du lien, ne compte pas comme une visite.",
+      "Demande le SDK 2.102.0 de GuestFlow."
     ]
   }
 }
