@@ -1,3 +1,0 @@
-- Nouvelle page « Utilisation de l’appli » (administrateur) : quels séjours ont ouvert l’application, les écrans et les contenus consultés, ce que personne n’ouvre.
-- L’application enregistre les écrans affichés ; le nom du client reste attaché jusqu’à 30 jours après le départ.
-- « Ouvrir », dans la fenêtre du lien, ne compte pas comme une visite.
