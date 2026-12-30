@@ -23,7 +23,7 @@ const { deliveryAfterPayment, deliveryPicker, deliveryTimes, absenceNotice } = r
 
 const publicHttp = sdk.coreModule('publicHttp');
 const paymentProviders = sdk.coreModule('paymentProviders');
-const { toParisIso } = sdk.coreModule('stayWindow');
+const { toParisIso, wallClockToDate } = sdk.coreModule('stayWindow');
 
 const ORDER_SOURCE = 'guestOrder';
 const HOLD_MS = 30 * 60 * 1000;
@@ -461,11 +461,13 @@ function buildBathSessionController({
 
   /** Rule 21 (and the « Commande client » push) — the staff who subscribed are told; best effort. */
   function notifyStaff(order, booking, { conflict = false, reason = 'payée, mais plus possible : à rembourser' } = {}) {
-    const text = labels.pushText(order, { lodging: `${booking.resourceName} · ${booking.start}–${booking.end}`, firstName: booking.firstName, now: now() })
+    const at = now();
+    const dates = at < wallClockToDate(booking.date, booking.start) ? labels.dayLabel(booking.date) : '';
+    const text = labels.pushText(order, { lodging: `${booking.resourceName} · ${booking.start}–${booking.end}`, dates, now: at })
       .replace('(sur la note)', '(à régler sur place)');
     Promise.resolve()
       .then(() => push().sendToPref('guest-orders', {
-        title: conflict ? 'Commande client à rembourser' : `Commande client #${order.id}`,
+        title: labels.pushTitle(booking.firstName, { conflict }),
         body: conflict ? `${text} — ${reason}` : text,
         url: `/commandes-app?order=${order.id}`,
       }))

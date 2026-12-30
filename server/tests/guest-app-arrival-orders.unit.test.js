@@ -193,7 +193,7 @@ test('rule 75: the staff push names the day when the time is not today and says 
   const order = {
     payment: 'note', collectAt: 'arrival', fulfilment: 'delivery', deliverAt: '2099-11-13T17:00:00.000Z', lines: [{ kind: 'option', title: 'Cidre', quantity: 2 }],
   };
-  const text = labels.pushText(order, { lodging: 'L’Estiva', firstName: 'Marie', now: new Date('2099-11-06T09:00:00.000Z') });
-  assert.match(text, /^L’Estiva · Marie — 2 × Cidre pour ven\. 13 nov\. 18 h \(à régler à l’arrivée\)$/);
+  const text = labels.pushText(order, { lodging: 'L’Estiva', dates: 'du ven. 13 nov. au lun. 16 nov.', now: new Date('2099-11-06T09:00:00.000Z') });
+  assert.match(text, /^L’Estiva · du ven\. 13 nov\. au lun\. 16 nov\.\nAchat : 2 × Cidre pour ven\. 13 nov\. 18 h \(à régler à l’arrivée\)$/);
   assert.match(labels.pushText({ ...order, collectAt: 'departure' }, { lodging: 'L’Estiva', now: new Date('2099-11-13T08:00:00.000Z') }), /pour 18 h \(sur la note\)/);
 });

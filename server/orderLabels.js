@@ -336,13 +336,16 @@ function pushLines(order, { now = new Date() } = {}) {
   return `${what}${mode ? ` (${mode})` : ''}`;
 }
 
+/** Rule 44 — « Achat boutique — Marie Dupont », or the order to refund. */
+const pushTitle = (name, { conflict = false } = {}) => [conflict ? 'Commande client à rembourser' : 'Achat boutique', name].filter(Boolean).join(' — ');
+
 /**
- * Rule 44 — « L'Estiva · Marie — 2 × Cidre pour 18 h, 1 h bain nordique ven. 20 h (sur la note) ». The staff reads
- * it in French; the breakfast is the breakfast card's, the bath the resource planning's, and both still say what
- * was ordered.
+ * Rule 44 — the place, with its dates while they are ahead (`dates`, empty once begun), then what was bought: « L'Estiva · du ven. 6 nov.
+ * au lun. 9 nov. » / « Achat : 2 × Cidre pour 18 h, 1 h bain nordique ven. 20 h (sur la note) ». The staff reads it in French; the
+ * breakfast is the breakfast card's, the bath the resource planning's, and both still say what was ordered.
  */
-function pushText(order, { lodging, firstName, now = new Date() }) {
-  return `${lodging}${firstName ? ` · ${firstName}` : ''} — ${pushLines(order, { now })}`;
+function pushText(order, { lodging, dates = '', now = new Date() }) {
+  return `${[lodging, dates].filter(Boolean).join(' · ')}\nAchat : ${pushLines(order, { now })}`;
 }
 
 /** Rule 44 — the page a staff push (and its dashboard row) opens: the stay's fiche, or the order itself when it is to refund or has no stay. */
@@ -367,5 +370,5 @@ function unitLabel(line, lang = 'fr') {
 
 module.exports = {
   inLanguage,
-  unitLabel, TEXT, dayLabel, deliveryChip, deliveryQuestion, hoursLabel, promiseOf, relativeDay, lineLabel, momentLabel, movedNotice, parisMoment, priceLabel, fromPriceLabel, pushLines, pushText, staffTarget, sessionLabel, statusKey, statusLabel, textOf, timeLabel,
+  unitLabel, TEXT, dayLabel, deliveryChip, deliveryQuestion, hoursLabel, promiseOf, relativeDay, lineLabel, momentLabel, movedNotice, parisMoment, priceLabel, fromPriceLabel, pushLines, pushText, pushTitle, staffTarget, sessionLabel, statusKey, statusLabel, textOf, timeLabel,
 };

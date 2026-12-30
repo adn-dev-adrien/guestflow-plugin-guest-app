@@ -189,6 +189,7 @@ withCard('rule 36: paid late on a slot taken meanwhile → paid_conflict, nothin
   assert.equal(page.statusLabel, 'Payée · à rembourser');
   await flush();
   assert.ok(pushes.some((p) => /à rembourser/.test(p.payload.body)), 'rule 36: the operator is pushed');
+  assert.equal(pushes.at(-1).payload.title, 'Commande client à rembourser — Marie Le Goff-Durand');
 }, { skip: withoutHourly });
 
 withCard('rule 35 (reading of 2026-11-13): the fiche of another stay is not refused a slot a card order awaiting payment would take', async ({ call }) => {
