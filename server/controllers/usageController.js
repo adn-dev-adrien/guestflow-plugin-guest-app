@@ -6,6 +6,7 @@ const sdk = require('../../sdk');
 const { addDays, parisDate } = require('../currentStay');
 const { fail } = require('../refusals');
 const { isObject, invalid } = require('./inputShape');
+const { sellabilityOf } = require('../sellable');
 const { SCREENS, buildReport, stillNamed, visitsOf } = require('../usage');
 
 const publicHttp = sdk.coreModule('publicHttp');
@@ -46,13 +47,20 @@ function buildUsageController({
     };
   }
 
-  /** Rule 2 — the identifier is kept only when it names a content of that lodging or space. */
-  function exists(screen, detail, lodging) {
-    if (screen === 'booklet') return Boolean(booklet().latestVersion(lodging.propertyId)?.pages.some((p) => p.slug === detail));
-    if (screen === 'estate') return Boolean(estateCards().get(detail)?.published);
-    if (screen === 'places') return Boolean(places().get(detail)?.published);
+  /** Rule 2 — the content's own identifier (never the text received), or null when that lodging or space has no such content. */
+  function contentOf(screen, detail, lodging) {
+    if (screen === 'booklet') {
+      // By page, not by slug: two lodgings give the same slug to different pages, and a slug can be renamed.
+      const page = booklet().latestVersion(lodging.propertyId)?.pages.find((p) => p.slug === detail);
+      return page ? String(page.pageId) : null;
+    }
+    if (screen === 'estate' || screen === 'places') {
+      const content = (screen === 'estate' ? estateCards() : places()).get(detail);
+      return content?.published ? String(content.id) : null;
+    }
     const [kind, id] = detail.split(':');
-    return ['option', 'resource'].includes(kind) && Number(items().get(kind, id)?.item.sold) === 1;
+    const found = ['option', 'resource'].includes(kind) ? items().get(kind, id) : null;
+    return found && Number(found.item.sold) === 1 ? `${kind}:${found.core.id}` : null;
   }
 
   // POST /views — `{ screen, detail? }`.
@@ -66,7 +74,7 @@ function buildUsageController({
     // Past the 30 days the stay is already detached: a new view would name it again and count it twice.
     if (!subject || !stillNamed(subject.endDate, today)) return publicHttp.ok(res, { recorded: false });
     const { endDate, ...who } = subject;
-    const kept = SCREENS[screen].content && typeof detail === 'string' && detail.length <= MAX_DETAIL && exists(screen, detail, req.guest.lodging) ? detail : null;
+    const kept = SCREENS[screen].content && typeof detail === 'string' && detail.length <= MAX_DETAIL ? contentOf(screen, detail, req.guest.lodging) : null;
     views().insert({
       ...who, screen, detail: kept, viewedAt: at.toISOString(),
     });
@@ -86,8 +94,11 @@ function buildUsageController({
         if (stay && stay.kind === 'reservation') dates = { start: stay.startDate, end: stay.endDate };
       } else {
         const offer = bookingAccess();
-        // The bookings plugin is off: whether the booking still stands cannot be told, its rows wait.
-        if (!offer) return;
+        if (!offer) {
+          // The bookings plugin is off, the session's day cannot be read: the rows wait, never past 30 days after the last view.
+          if (!stillNamed(parisDate(new Date(views().ofRef(ref).at(-1).viewedAt)), today)) views().remove(ref);
+          return;
+        }
         const booking = offer.sessionOf(Number(id));
         if (booking) dates = { start: booking.date, end: booking.date };
       }
@@ -104,11 +115,11 @@ function buildUsageController({
   function catalogueOf(scopes) {
     const out = new Map();
     const add = (screen, detail, label) => out.set(`${screen}:${detail}`, { screen, label });
-    scopes.forEach((scope) => booklet().latestVersion(scope)?.pages.forEach((p) => add('booklet', p.slug, p.title.fr)));
+    scopes.forEach((scope) => booklet().latestVersion(scope)?.pages.forEach((p) => add('booklet', p.pageId, p.title.fr)));
     estateCards().published().forEach((card) => add('estate', card.id, card.title.fr));
     places().published().forEach((place) => add('places', place.id, place.nameFr));
-    // An hourly resource opens the bath planning, never an article sheet.
-    items().listAll().filter(({ kind, core, item }) => Number(item.sold) === 1 && !(kind === 'resource' && core.priceType === 'per_hour'))
+    // Only what a guest can see; an hourly resource opens the bath planning, never an article sheet.
+    items().listAll().filter(({ kind, core, item }) => Number(item.sold) === 1 && !core.archivedAt && sellabilityOf(kind, core).ok && !(kind === 'resource' && core.priceType === 'per_hour'))
       .forEach(({ kind, core }) => add('shop', `${kind}:${core.id}`, core.title));
     return out;
   }
@@ -152,6 +163,7 @@ function buildUsageController({
   // A content taken offline since keeps its name; a deleted one has none.
   function labelBeyond(screen, detail) {
     if (screen === 'estate') return estateCards().get(detail)?.title.fr || null;
+    if (screen === 'booklet') return booklet().getPage(detail)?.title.fr || null;
     if (screen === 'places') return places().get(detail)?.nameFr || null;
     if (screen !== 'shop') return null;
     const [kind, id] = detail.split(':');

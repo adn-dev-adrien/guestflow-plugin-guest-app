@@ -7,9 +7,9 @@ const crypto = require('crypto');
 
 function createViewsModel(db) {
   const insert = (row) => db.prepare(`
-    INSERT INTO guest_app_views (stayRef, propertyId, resourceId, phase, screen, detail, viewedAt, visitCount)
-    VALUES (@stayRef, @propertyId, @resourceId, @phase, @screen, @detail, @viewedAt, @visitCount)
-  `).run({ visitCount: null, ...row });
+    INSERT INTO guest_app_views (id, stayRef, propertyId, resourceId, phase, screen, detail, viewedAt, visitCount)
+    VALUES (@id, @stayRef, @propertyId, @resourceId, @phase, @screen, @detail, @viewedAt, @visitCount)
+  `).run({ id: null, visitCount: null, ...row });
 
   const ofRef = (stayRef) => db.prepare('SELECT * FROM guest_app_views WHERE stayRef = ? ORDER BY viewedAt, id').all(stayRef);
   const namedRefs = () => db.prepare("SELECT DISTINCT stayRef FROM guest_app_views WHERE stayRef NOT LIKE 'past:%'").all().map((r) => r.stayRef);
@@ -18,7 +18,8 @@ function createViewsModel(db) {
   const detachedSince = (fromDay) => db.prepare("SELECT * FROM guest_app_views WHERE stayRef LIKE 'past:%' AND viewedAt >= ?").all(fromDay);
   const remove = (stayRef) => db.prepare('DELETE FROM guest_app_views WHERE stayRef = ?').run(stayRef).changes;
 
-  /** Rule 10 — the stay's rows become one per screen, content and phase, under a random reference, dated by the arrival month. */
+  /** Rule 10 — the stay's rows become one per screen, content and phase, under a random reference, dated by the arrival month. Their ids are
+   * random and negative: the next ids of the table would sit between dated rows and give the day away. */
   const detach = (stayRef, { monthDay, visitCount }) => db.transaction(() => {
     const kept = new Map(ofRef(stayRef).map((v) => [JSON.stringify([v.screen, v.detail, v.phase, v.propertyId, v.resourceId]), v]));
     const past = `past:${crypto.randomBytes(12).toString('hex')}`;
@@ -26,7 +27,7 @@ function createViewsModel(db) {
     kept.forEach(({
       propertyId, resourceId, phase, screen, detail,
     }) => insert({
-      stayRef: past, propertyId, resourceId, phase, screen, detail, viewedAt: monthDay, visitCount,
+      id: -crypto.randomInt(1, 2 ** 47), stayRef: past, propertyId, resourceId, phase, screen, detail, viewedAt: monthDay, visitCount,
     }));
   })();
 

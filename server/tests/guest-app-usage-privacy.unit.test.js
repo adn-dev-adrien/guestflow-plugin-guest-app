@@ -40,6 +40,9 @@ withApi('rule 10: named up to 30 days after the end, then one row per screen, co
   assert.ok(after.every((r) => /^past:[0-9a-f]+$/.test(r.stayRef) && r.visitCount === 2 && r.viewedAt === '2099-07-01'));
   assert.equal(new Set(after.map((r) => r.stayRef)).size, 1);
   assert.equal(JSON.stringify(after).includes(ref), false, 'nothing names the stay');
+  assert.ok(after.every((r) => r.id < 0), 'their ids are outside the dated sequence');
+  view(db, 'reservation:9998', '2099-08-09T10:00:00.000Z');
+  assert.equal(rows(db).at(-1).id, 4, 'and the sequence shows no gap');
 });
 
 withApi('rule 10: a moved stay follows its live end date; a stay arrived before the measure is deleted', async ({ db, api, clock }) => {
@@ -71,6 +74,9 @@ test('rules 10-11: a bath booking follows its own day; a gone one is deleted; ro
     ctx.state.offerOff = true;
     ctx.api.detachViews();
     assert.equal(rows(ctx.db).length, 1);
+    view(ctx.db, 'resource-booking:77', '2020-01-01T10:00:00.000Z');
+    ctx.api.detachViews();
+    assert.deepEqual(rows(ctx.db).map((r) => r.stayRef), [ref], 'never past 30 days after the last view');
     ctx.state.offerOff = false;
     ctx.api.detachViews();
     assert.equal(rows(ctx.db).length, 1, 'still within 30 days');

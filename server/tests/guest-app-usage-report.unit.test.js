@@ -86,3 +86,28 @@ test('rules 13-14: GET /usage counts from the first recorded day, by arrival, ov
     assert.equal((await ctx.call('GET', '/api/guest-app/usage?months=7')).status, 400);
   } finally { await ctx.close(); }
 });
+
+test('rules 2, 13: the same slug in two lodgings is two pages, a renamed one keeps its views; an article no guest can see is not « jamais ouvert »', async () => {
+  const db = freshDb();
+  const settings = new Map([['usageSince', '2099-07-01']]);
+  const ctx = await startApi(db, { settingsStore: () => ({ get: (k) => settings.get(k) ?? null, set: (k, v) => settings.set(k, v) }) });
+  try {
+    const STUDIO = '/api/guest-app/studio';
+    const pages = {};
+    for (const propertyId of [1, 2]) {
+      enable(ctx.api, db, propertyId);
+      pages[propertyId] = (await ctx.call('POST', `${STUDIO}/lodgings/${propertyId}/pages`, { slug: 'arrivee', title: { fr: `Arrivée ${propertyId}`, en: '' } })).body.id;
+      await ctx.call('POST', `${STUDIO}/lodgings/${propertyId}/publish`);
+    }
+    addOption(db, { id: 10, title: 'Cidre' });
+    sell(db, 'option', 10);
+    db.prepare("UPDATE options SET archivedAt = '2099-01-01' WHERE id = 10").run();
+    await openStay(ctx.call, db, addStay(db));
+    await ctx.call('POST', '/public/v1/guest/views', { screen: 'booklet', detail: 'arrivee' });
+    assert.equal(createViewsModel(db).named()[0].detail, String(pages[1]));
+    db.prepare("UPDATE guest_booklet_pages SET slug = 'bienvenue' WHERE id = ?").run(pages[1]);
+    const { contents } = (await ctx.call('GET', '/api/guest-app/usage')).body;
+    assert.deepEqual(contents.opened.map((c) => c.label), ['Arrivée 1']);
+    assert.deepEqual(contents.unopened.map((c) => c.label), ['Arrivée 2']);
+  } finally { await ctx.close(); }
+});

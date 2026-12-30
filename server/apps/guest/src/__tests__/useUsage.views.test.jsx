@@ -7,6 +7,8 @@ import {
   ME_STAY, OFFLINE, baseRoutes, renderApp, stubApi,
 } from './guestFixtures';
 
+import { screenOf } from '../hooks/useUsage';
+
 const bodies = (views) => views.map((c) => c.body);
 const visibility = (state) => {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
@@ -41,7 +43,7 @@ describe('the views of the app', () => {
   });
 
   it('records the screen again after 30 minutes away, not after 29', async () => {
-    const { views } = stubApi(baseRoutes({ 'GET /me': ME_STAY, 'POST /views': { recorded: true } }));
+    const { views } = stubApi(baseRoutes({ 'GET /me': () => ({ ...ME_STAY }), 'POST /views': { recorded: true } }));
     renderApp('/');
     await waitFor(() => expect(bodies(views)).toHaveLength(1));
     let now = Date.now();
@@ -50,8 +52,34 @@ describe('the views of the app', () => {
       visibility('hidden');
       now += minutes * 60000;
       visibility('visible');
-      expect(bodies(views)).toHaveLength(expected);
+      await waitFor(() => expect(bodies(views)).toHaveLength(expected));
     }
+  });
+
+  it('back on a session that died meanwhile, the view waits for the session read again', async () => {
+    const { calls, views } = stubApi(baseRoutes({ 'GET /me': () => ({ ...ME_STAY }), 'POST /views': { recorded: true } }));
+    renderApp('/');
+    await waitFor(() => expect(bodies(views)).toHaveLength(1));
+    const reads = calls.filter((c) => c.path === '/me').length;
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    visibility('hidden');
+    now += 31 * 60000;
+    visibility('visible');
+    expect(bodies(views)).toHaveLength(1);
+    await waitFor(() => expect(bodies(views)).toHaveLength(2));
+    expect(calls.filter((c) => c.path === '/me').length).toBeGreaterThan(reads);
+  });
+
+  it('a wide screen records the first page it opens by itself', async () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: q.includes('min-width'), addEventListener() {}, removeEventListener() {} }));
+    const { views } = stubApi(baseRoutes({ 'GET /me': ME_STAY, 'GET /booklet': { version: 1, pages: [{ slug: 'arrivee', title: 'Arrivée' }] }, 'POST /views': { recorded: true } }));
+    renderApp('/livret');
+    await waitFor(() => expect(bodies(views)).toEqual([{ screen: 'booklet' }, { screen: 'booklet', detail: 'arrivee' }]));
+  });
+
+  it('a mangled booklet address keeps the app standing', () => {
+    expect(screenOf('/livret/%E0', () => true)).toEqual({ screen: 'booklet' });
   });
 
   it('a link opened by the staff records nothing, then or later', async () => {

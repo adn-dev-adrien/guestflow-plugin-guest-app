@@ -2,7 +2,7 @@
  * The views the app sends (specs/guest-app/guest-app-usage.md rules 1-7): one each time a screen is shown, again when the guest comes back
  * after 30 minutes or more. Fire and forget: no retry, no message, nothing on the session. A device the staff opened records nothing.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { api } from '../services/api';
 import { device } from '../services/device';
 
@@ -23,7 +23,12 @@ export function screenOf(pathname, has) {
   const [, screen, module] = SCREEN_OF.find(([prefix]) => pathname.startsWith(prefix)) || [];
   if (!screen || (module && !has(module))) return { screen: null };
   const slug = screen === 'booklet' ? pathname.split('/')[2] : null;
-  return { screen, ...(slug ? { detail: decodeURIComponent(slug) } : {}) };
+  if (!slug) return { screen };
+  try {
+    return { screen, detail: decodeURIComponent(slug) };
+  } catch {
+    return { screen }; // a mangled address: the page itself says it is missing
+  }
 }
 
 export function recordView(screen, detail) {
@@ -33,16 +38,27 @@ export function recordView(screen, detail) {
 
 /** Records `screen` (with its content) while it is shown; `null` records nothing. */
 export function useView(screen, detail) {
+  useEffect(() => { if (screen) recordView(screen, detail); }, [screen, detail]);
+}
+
+/**
+ * Rule 3 — the screen shown again after 30 minutes away. It waits for the session read that follows the return (`me`, a new object at each
+ * read): the session left behind may be dead, and a view sent on it would be lost.
+ */
+export function useReturnView(screen, detail, me) {
+  const due = useRef(false);
   useEffect(() => {
-    if (!screen) return undefined;
-    recordView(screen, detail);
     let hiddenAt = null;
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-      if (hiddenAt !== null && Date.now() - hiddenAt >= AWAY_MS) recordView(screen, detail);
-      hiddenAt = null;
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt !== null) { due.current = due.current || Date.now() - hiddenAt >= AWAY_MS; hiddenAt = null; }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [screen, detail]);
+  }, []);
+  useEffect(() => {
+    if (!due.current || !screen || !me) return;
+    due.current = false;
+    recordView(screen, detail);
+  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
 }

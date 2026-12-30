@@ -28,7 +28,7 @@ function buildPublicRouter({
   const visitRoute = [limiters.read, guestSession.requireSession, onlyVisit];
   const visitModule = (key) => requireModule(key, bath.shownKeysOf);
   // specs/guest-app/guest-app-usage.md rule 1 — the views of a stay or a « Mon bain » session.
-  router.post('/views', guestSession.requireSession, limiters.views, usage.record);
+  router.post('/views', limiters.viewsAddress, guestSession.requireSession, limiters.views, usage.record);
   router.get('/me/session', ...visitRoute, bath.sessionRead);
   router.get('/me', ...visitRoute, bath.me);
   router.get('/lodging', limiters.read, (req, res, next) => {

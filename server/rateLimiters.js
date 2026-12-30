@@ -107,6 +107,15 @@ function createGuestLimiters() {
       message: tooMany('tooManyArrival'),
     }),
     // specs/guest-app/guest-app-usage.md §4.1 — the views of one session, counted apart so that they never eat the app's own budget.
+    // Before the session is read: a loose cap per address, wide enough for every guest behind the estate's wifi.
+    viewsAddress: rateLimit({
+      keyGenerator: callerKey,
+      windowMs: FIFTEEN_MIN,
+      max: 1500,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: tooMany('tooManyRequests'),
+    }),
     views: rateLimit({
       keyGenerator: (req) => `guest-session:${req.guest.session.id}`,
       windowMs: FIFTEEN_MIN,

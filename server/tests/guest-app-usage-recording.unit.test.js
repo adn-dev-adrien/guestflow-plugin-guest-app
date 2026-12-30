@@ -44,11 +44,11 @@ withApi('rules 1, 2: an unknown screen is refused, an unknown content dropped, a
     category: 'bakery', nameFr: 'Boulangerie', nameEn: null, commune: 'Satillieu', lat: 45, lng: 4, driveMinutes: 5, wasteKind: null, accepts: null, energies: null, phone: null, noteFr: null, noteEn: null, hours: null, published: true,
   }, { verifiedOn: '2099-01-01', now: new Date() });
   const sent = [
-    ['shop', 'option:10'], ['shop', 'option:99'], ['shop', 'breakfast:10'], ['places', String(place.id)], ['places', '999'], ['estate', '1'], ['booklet', 'depart'],
+    ['shop', 'option:10'], ['shop', 'option:10:free text'], ['shop', 'option:1e1'], ['shop', 'option:99'], ['shop', 'breakfast:10'], ['places', String(place.id)], ['places', '999'], ['estate', '1'], ['booklet', 'depart'],
     ['shop', 'x'.repeat(500)], ['shop', { id: 1 }], ['home', 'option:10'],
   ];
   for (const [screen, detail] of sent) await call('POST', VIEWS, { screen, detail });
-  assert.deepEqual(rows(db).map((r) => r.detail), ['option:10', null, null, String(place.id), null, null, null, null, null, null]);
+  assert.deepEqual(rows(db).map((r) => r.detail), ['option:10', 'option:10', 'option:10', null, null, String(place.id), null, null, null, null, null, null]);
 });
 
 withApi('rule 5: the lodging poster records nothing, nor does a stay link reuse its session', async ({ db, call, clock, code }) => {
