@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, fakeProvider, hasHourly, historyOf, isoPlus, openOrdering, seedStay, sell,
+  addBath, addOption, db, fakeProvider, withoutHourly, historyOf, isoPlus, openOrdering, seedStay, sell,
 } = fx;
 const { processPaidLink } = require('../../../domains/payments/utils/paymentPollRunner');
 const { buildPaymentEffectDeps } = require('../../../domains/payments/utils/paymentEffectDeps');
@@ -166,7 +166,7 @@ withStay('rule 87: a bath session removed — the order\'s charge follows, the h
   assert.deepEqual(kept.sessions.map((s) => s.start), ['20:00']);
   assert.ok(stayRow(stayId).complementAmount < before);
   assert.equal(JSON.parse(db.prepare('SELECT sessions FROM reservation_resources WHERE reservationId = ?').get(stayId).sessions).length, 1);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withStay('specs/payments/single-payment-at-check-in.md rule 19: the orders taken before the arrival are part of the arrival complement — no end-of-stay line, nothing else moved', async ({ stayId, call }) => {
   await place(call, [{ kind: 'option', id: CIDER, quantity: 2 }]);

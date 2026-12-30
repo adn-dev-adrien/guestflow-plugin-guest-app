@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, hasHourly, isoPlus, openOrdering, optionLine, seedStay, sell,
+  addBath, addOption, db, withoutHourly, isoPlus, openOrdering, optionLine, seedStay, sell,
 } = require('./guestOrderFixtures');
 
 const ctl = require('../../../domains/reservations/controllers/reservationsController');
@@ -67,7 +67,7 @@ test('rule 60: inside the free units left an offered line still confirms at 0 �
   assert.equal(Number(optionLine(stay, WOOD).totalPrice), 0);
 });
 
-test('specs/pricing/pricing-components.md rule 85 (was guest-app rule 60): an order of bath hours past the free minutes left is billed on its own line, inside them it is 0 €', { skip: !hasHourly }, async () => {
+test('specs/pricing/pricing-components.md rule 85 (was guest-app rule 60): an order of bath hours past the free minutes left is billed on its own line, inside them it is 0 €', { skip: withoutHourly }, async () => {
   const stay = seedStay({ propertyId: 1 });
   // The fiche offers one hour of the bath: 60 of the 120 free minutes used, the line at 0 €.
   db.prepare('INSERT INTO reservation_resources (reservationId, resourceId, quantity, totalPrice, offered, sessions) VALUES (?, ?, 1, 0, 1, ?)')

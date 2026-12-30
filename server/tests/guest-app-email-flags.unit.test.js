@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, hasHourly, openOrdering, seedStay, sell,
+  addBath, addOption, db, hasHourly, withoutHourly, openOrdering, seedStay, sell,
 } = fx;
 
 const CIDER = addOption({ id: 951, title: 'Cidre', price: 6 });
@@ -48,7 +48,7 @@ withStay('rule 89: the bath clause needs the shop, a bath sold in the shop, and 
   assert.equal(api.emailFacts(stayId).bath, true, 'a booked hour not yet placed: held by the reservation');
   db.prepare('DELETE FROM guest_app_items WHERE kind = ?').run('resource');
   assert.equal(api.emailFacts(stayId).bath, false, 'the shop no longer sells the bath');
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withStay('rule 89: no article sold, no bath clause even when the stay holds the bath', async ({ stayId, api }) => {
   sell('resource', BATH);

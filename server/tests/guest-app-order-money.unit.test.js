@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, endOfStayDetail, fakeProvider, hasHourly, historyOf, isoPlus, notesOf, openOrdering, optionLine, seedStay, sell,
+  addBath, addOption, db, endOfStayDetail, fakeProvider, withoutHourly, historyOf, isoPlus, notesOf, openOrdering, optionLine, seedStay, sell,
 } = fx;
 const { buildLedger } = require('../../../domains/reservations/utils/reservationLedger');
 const paymentLinksModel = require('../../../domains/payments/models/paymentLinksModel');
@@ -70,7 +70,7 @@ withCard('rules 25, 35: a card order awaiting payment reserves no free hour — 
   assert.equal(notesOf(stayId).some((n) => n.ref === String(orderA)), false, 'nothing reached the fiche');
   assert.equal(JSON.parse(linkOf(orderA).basketJson).refundOwed, true);
   assert.equal(ledgerOf(stayId).rows.find((r) => r.key === 'basketRefunds').amount, 30);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withCard('rule 35: a price lowered between the link and the payment — the order is committed at its new price, the gap flagged « à rembourser » with a history entry and a ledger row', async ({ stayId, call, card }) => {
   const id = cider(6);
@@ -202,7 +202,7 @@ withCard('rule 25: a 0 € order never needs a link, whatever payment the cart a
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(res.body.data.status, 'confirmed');
   assert.equal(card.created.length, 0);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withCard('rule 36: a card payment that lands after the stay was cancelled reaches its order — `paid_conflict`, the money « à rembourser »', async ({ stayId, call, card }) => {
   const { processPaidLink } = require('../../../domains/payments/utils/paymentPollRunner');
@@ -241,7 +241,7 @@ withCard('rules 25, 55: the free hour of the bath is confirmed at 0 €, the nex
   const quote = await call('POST', '/public/v1/guest/orders/quote', { lines: [{ kind: 'resource', id: BATH, sessions: [slot('14:00', '15:00')] }] });
   assert.equal(quote.status, 200, JSON.stringify(quote.body));
   assert.equal(quote.body.data.total, 30, 'the next hour is billed');
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 // specs/guest-app/guest-app.md rules 35, 36, 88 and specs/pricing/pricing-components.md rule 75 — a paid order that can no longer be honoured (a price that rose, a slot gone, an abandoned order, a stay
 // cancelled) opens ONE refund obligation of origin `orderConflict`, for what was paid; `flagBasketRefund` and `deferredCents` are gone.

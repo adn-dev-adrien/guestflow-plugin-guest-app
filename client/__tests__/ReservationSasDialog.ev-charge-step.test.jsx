@@ -4,9 +4,12 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { vi } from 'vitest';
 
 import { reservationsApi } from '../../../services/reservationsApi';
-import { sasPayload, renderDialog, clickBtn } from '../../sas/__tests__/sasFixtures';
-import { departurePreviewLikeTheServer } from '../../sas/__tests__/sasPreviewFake';
 import guestAppApi from '../guestAppApi';
+import { lacksPlugins } from '../../sdk/testing';
+
+// Loaded only where the sas plugin is laid: alone in the core kit, this file's tests are skipped (specs/plugins/plugin-core-kit.md rule 7).
+const { sasPayload, renderDialog, clickBtn } = Object.values(import.meta.glob('../../sas/__tests__/sasFixtures.jsx', { eager: true }))[0] || {};
+const { departurePreviewLikeTheServer } = Object.values(import.meta.glob('../../sas/__tests__/sasPreviewFake.js', { eager: true }))[0] || {};
 
 const api = { ...reservationsApi };
 
@@ -31,10 +34,10 @@ const payload = (withCharge) => sasPayload({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.previewDepartureSas.mockImplementation(departurePreviewLikeTheServer(api));
+  if (departurePreviewLikeTheServer) api.previewDepartureSas.mockImplementation(departurePreviewLikeTheServer(api));
 });
 
-test('after « Arrêter et facturer » the step stays, done, and « Suivant » reaches the next page, not the recap', async () => {
+test.skipIf(lacksPlugins(['sas']))('after « Arrêter et facturer » the step stays, done, and « Suivant » reaches the next page, not the recap', async () => {
   api.getReservationSas.mockResolvedValueOnce(payload(true)).mockResolvedValue(payload(false));
   guestAppApi.setEvPayer.mockResolvedValue({ billed: true, summary: 'Facturé · 23,4 kWh · 8,19 €', notes: [] });
   renderDialog({ mode: 'departure' });
@@ -48,7 +51,7 @@ test('after « Arrêter et facturer » the step stays, done, and « Suivant » r
   expect(await screen.findByText(/serviettes, les peignoirs et les draps sont-ils tous là/)).toBeTruthy();
 });
 
-test('« Rien consommé » stays on the page too', async () => {
+test.skipIf(lacksPlugins(['sas']))('« Rien consommé » stays on the page too', async () => {
   api.getReservationSas.mockResolvedValueOnce(payload(true)).mockResolvedValue(payload(false));
   guestAppApi.setEvPayer.mockResolvedValue({ billed: false, summary: 'Rien consommé', notes: [] });
   renderDialog({ mode: 'departure' });

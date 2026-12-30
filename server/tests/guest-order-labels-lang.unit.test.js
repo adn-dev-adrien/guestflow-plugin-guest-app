@@ -6,7 +6,7 @@ const registry = require('../../sdk/registry');
 const reservations = require('../../../domains/reservations/models/reservationsModel');
 
 const {
-  addBath, addOption, db, hasHourly, isoPlus, openOrdering, seedStay, sell,
+  addBath, addOption, db, withoutHourly, isoPlus, openOrdering, seedStay, sell,
 } = require('./guestOrderFixtures');
 
 function translate(entryKey, text) {
@@ -43,7 +43,7 @@ test('an English guest reads the English title on the order, the bill and the st
   assert.equal(JSON.parse(db.prepare('SELECT linesJson FROM guest_orders WHERE reservationId = ?').get(stay).linesJson)[0].title, 'Bière blonde biscanna');
 });
 
-test('the quote of a bath session names its equipment in the guest\'s language', { skip: !hasHourly }, async () => {
+test('the quote of a bath session names its equipment in the guest\'s language', { skip: withoutHourly }, async () => {
   const ctx = await openOrdering(seedStay({ propertyId: 1, start: 5, end: 9, checkedIn: 0 }));
   try {
     registry.ensure('hourly-resources').resourceBookingOffer = { equipmentFor: () => ({ ok: true, units: 1, label: 'Peignoir', line: { unitCents: 500 } }), limits: () => ({ ok: true, maxPeople: 6 }) };

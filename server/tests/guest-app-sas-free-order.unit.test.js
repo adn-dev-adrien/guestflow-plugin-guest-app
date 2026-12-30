@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, hasHourly, isoPlus, openOrdering, seedStay, sell,
+  addBath, addOption, db, withoutHourly, isoPlus, openOrdering, seedStay, sell,
 } = fx;
 
 const CIDER = addOption({ id: 971, title: 'Cidre fermier', price: 6.5 });
@@ -49,7 +49,7 @@ withStay('rule 103 (LOW 6): the free bath hour is not listed by the SAS any more
   assert.equal(db.prepare('SELECT status FROM guest_orders WHERE id = ?').get(order.id).status, 'cancelled');
   const free = (await slots(call)).days.find((d) => d.date === isoPlus(6)).slots.some((s) => s.start === '12:00');
   assert.equal(free, true, 'the slot is free again');
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withStay('rule 103: a priced order on the note reads « À régler » and is editable', {}, async ({ stayId, call, api }) => {
   await place(call, [{ kind: 'option', id: CIDER, quantity: 3 }]);
@@ -75,10 +75,10 @@ withStay('rule 102 (LOW 5): the shop closed (the end-of-stay complement collecte
   const crafted = await place(call, freeHour(), 'none');
   assert.equal(crafted.status, 409, 'a crafted order is refused before anything is priced');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM guest_orders WHERE reservationId = ?').get(stayId).n, 0);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withStay('rule 102: the shop open — the slots carry open: true and their days', {}, async ({ call }) => {
   const data = await slots(call);
   assert.equal(data.open, true);
   assert.ok(data.days.length > 0);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });

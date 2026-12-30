@@ -1,6 +1,8 @@
 // specs/sas/arrival-sas-rework.md rules 19-20 — the fiche loses the « Lien Mon séjour » card and the gate card; the Mon séjour QR is one icon of its page bar.
 import guestApp from '../index';
-import gateAccess from '../../gate-access/index';
+import { lacksPlugins } from '../../sdk/testing';
+
+const [gateAccess] = Object.values(import.meta.glob('../../gate-access/index.js', { eager: true, import: 'default' }));
 
 test('rule 19 — the QR is a page-bar action of the reservation page, no more a card of it', () => {
   const { contributes } = guestApp;
@@ -12,7 +14,7 @@ test('rule 19 — the QR is a page-bar action of the reservation page, no more a
   expect(action.Dialog).toBeTruthy();
 });
 
-test('rule 20 — the gate card leaves the fiche; the gate keys and the SAS step stay', () => {
+test.skipIf(lacksPlugins(['gate-access']))('rule 20 — the gate card leaves the fiche; the gate keys and the SAS step stay', () => {
   const { contributes } = gateAccess;
   expect(contributes['reservation.cards']).toBeUndefined();
   expect(contributes['sas.portal']).toHaveLength(1);

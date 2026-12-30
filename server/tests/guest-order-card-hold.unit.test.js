@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, fakeProvider, hasHourly, isoPlus, notesOf, openOrdering, optionLine, seedStay, sell,
+  addBath, addOption, db, fakeProvider, withoutHourly, isoPlus, notesOf, openOrdering, optionLine, seedStay, sell,
 } = fx;
 const { processPaidLink } = require('../../../domains/payments/utils/paymentPollRunner');
 const { buildPaymentEffectDeps } = require('../../../domains/payments/utils/paymentEffectDeps');
@@ -47,7 +47,7 @@ test('rules 29, 85 — a card order awaiting payment writes no line; paid, its l
   });
 });
 
-test('rule 49 — the slot of a pending card order is held by nobody: another order can take it, the staff planning shows nothing', { skip: !hasHourly }, async () => {
+test('rule 49 — the slot of a pending card order is held by nobody: another order can take it, the staff planning shows nothing', { skip: withoutHourly }, async () => {
   await withCard(async ({ stayId, call, api }) => {
     const session = { date: DAY, start: '14:00', end: '15:00' };
     const { orderId } = (await call('POST', '/public/v1/guest/orders', { lines: [{ kind: 'resource', id: BATH, sessions: [session] }], payment: 'card' })).body.data;

@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  addBath, addOption, db, fakeProvider, hasHourly, isoPlus, openOrdering, seedStay, sell,
+  addBath, addOption, db, fakeProvider, withoutHourly, isoPlus, openOrdering, seedStay, sell,
 } = fx;
 
 const CIDER = addOption({ id: 951, title: 'Cidre fermier', price: 6 });
@@ -76,7 +76,7 @@ withStay('rule 71: the bath is ONE row — its sessions said inside it, the even
   assert.equal(bath.removable, true);
   assert.equal(new Set(order.lines.map((l) => l.key)).size, 2);
   assert.ok(order.lines.every((l) => /^(opt|res|brk):/.test(l.key)));
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withStay('rule 71: the bath row\'s price is the line plus its evening charge — and the order total is the same figure', async ({ stayId, call, api }) => {
   const day = isoPlus(6);
@@ -84,7 +84,7 @@ withStay('rule 71: the bath row\'s price is the line plus its evening charge —
   const [order] = api.ordersAtArrival(stayId).orders;
   assert.equal(order.lines.length, 1);
   assert.equal(order.lines[0].amountLabel, order.totalLabel);
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
 
 withStay('rule 87 (item 11): the article\'s own bound and the stock are two refusals, each with its words', async ({ call }) => {
   const orderId = (await place(call, [{ kind: 'option', id: CIDER, quantity: 2 }])).body.data.orderId;
@@ -124,4 +124,4 @@ withStay('rule 80 (item 12): a crafted session on the day before the arrival rea
   const [line] = quote.body.data.lines;
   assert.equal(line.unavailable, true);
   assert.equal(line.unavailableReason, 'Ce créneau est hors de votre séjour');
-}, { skip: !hasHourly });
+}, { skip: withoutHourly });
