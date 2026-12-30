@@ -6,6 +6,7 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { useSession } from './useSession';
+import { recordView } from './useUsage';
 
 /** A suggestion link that is not a URL leaves the app without Soliomap, not without a screen. */
 function originOf(url) {
@@ -29,7 +30,7 @@ export function useActions() {
     const target = url || (soliomap && soliomap.url);
     if (!target) return;
     if (soliomap && soliomap.embed) navigate(`/activites?url=${encodeURIComponent(target)}`);
-    else window.open(target, '_blank', 'noopener');
+    else { recordView('activities'); window.open(target, '_blank', 'noopener'); }
   }, [navigate, soliomap]);
 
   /** Rule 18 `button` targets that stay in the app. */

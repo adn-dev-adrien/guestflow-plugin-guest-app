@@ -22,6 +22,7 @@ import { useLayout } from '../hooks/useLayout';
 import { useLoad } from '../hooks/useLoad';
 import { useOnline } from '../hooks/useOnline';
 import { useSession } from '../hooks/useSession';
+import { useView } from '../hooks/useUsage';
 import { api } from '../services/api';
 import { device } from '../services/device';
 import { hasWebGL, thumbOf } from '../utils/estateView';
@@ -61,6 +62,7 @@ export default function EstatePage() {
   const cards = (data && data.cards) || [];
   const open = cards.find((card) => card.id === openId && !card.locked) || null;
   if (open) sheetCard.current = open;
+  useView(open ? 'estate' : null, open?.id);
   const card = sheetCard.current;
   // Both keep their last content while they slide out.
   if (waiting) waitCard.current = waiting;

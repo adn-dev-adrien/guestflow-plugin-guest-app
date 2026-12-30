@@ -10,7 +10,7 @@ const { webManifest } = require('../webManifest');
 const { languageOf } = require('../language');
 
 function buildPublicRouter({
-  controller, shop, orders, arrivalTime, booklet, guestSession, limiters, appName = () => null, manifestModules = () => [], home, places, note, bath, arrivalSignal, babyBed, bedPlan, party, stayCode, evCharge, estate,
+  controller, shop, orders, arrivalTime, booklet, guestSession, limiters, appName = () => null, manifestModules = () => [], home, places, note, bath, arrivalSignal, babyBed, bedPlan, party, stayCode, evCharge, estate, usage,
 }) {
   const router = express.Router();
   // Rule 52 — the install manifest: the same for every guest, readable before any session, revalidated on each read.
@@ -27,6 +27,8 @@ function buildPublicRouter({
   const onlyVisit = (req, res, next) => (req.guest && req.guest.kind === 'session' ? next() : next('route'));
   const visitRoute = [limiters.read, guestSession.requireSession, onlyVisit];
   const visitModule = (key) => requireModule(key, bath.shownKeysOf);
+  // specs/guest-app/guest-app-usage.md rule 1 — the views of a stay or a « Mon bain » session.
+  router.post('/views', limiters.viewsAddress, guestSession.requireSession, limiters.views, usage.record);
   router.get('/me/session', ...visitRoute, bath.sessionRead);
   router.get('/me', ...visitRoute, bath.me);
   router.get('/lodging', limiters.read, (req, res, next) => {

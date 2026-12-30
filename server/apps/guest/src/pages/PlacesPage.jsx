@@ -23,6 +23,7 @@ import { styleOf } from '../constants/placeCategories';
 import { useLoad } from '../hooks/useLoad';
 import { useOnline } from '../hooks/useOnline';
 import { useSession } from '../hooks/useSession';
+import { useView } from '../hooks/useUsage';
 import { api } from '../services/api';
 import { useT } from '../i18n';
 
@@ -93,6 +94,7 @@ export default function PlacesPage() {
 
   const opened = openId === null ? null : shown.find((p) => p.id === openId) || null;
   useEffect(() => { if (openId !== null && !opened) setOpenId(null); }, [openId, opened]);
+  useView(opened ? 'places' : null, opened?.id);
 
   const toggle = (key) => setFilters((current) => {
     const next = new Set(current);
