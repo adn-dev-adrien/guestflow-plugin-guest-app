@@ -101,8 +101,8 @@ test('rule 29 — the staff push names the persons, the mornings and the hour', 
     payment: 'note', collectAt: 'departure', lines: [{
       kind: 'breakfast', title: 'Petit déjeuner', mornings: ['2099-07-11', '2099-07-12'], time: '08:30', persons: 4,
     }],
-  }, { lodging: 'Le Gîte', firstName: 'Martin' });
-  assert.equal(text, 'Le Gîte · Martin — Petit déjeuner 4 pers. sam. 11, dim. 12 à 8 h 30 (sur la note)');
+  }, { lodging: 'Le Gîte' });
+  assert.equal(text, 'Le Gîte\nAchat : Petit déjeuner 4 pers. sam. 11, dim. 12 à 8 h 30 (sur la note)');
 });
 
 // Review 2026-12-04 (rule 11 of specs/sas/arrival-sas-rework.md) — a breakfast is merged into the stay's own line: the order has no line of its own to take

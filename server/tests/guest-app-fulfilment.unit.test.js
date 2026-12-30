@@ -98,7 +98,7 @@ withShop('rule 41ter: picked up — « Prête … à …. Lieu de retrait : … 
   const en = (await call('GET', `/public/v1/guest/orders/${orderId}?lang=en`)).body.data;
   assert.match(en.promise, /^Ready (today|tomorrow|on .+) at \d{1,2}:\d{2}\. Pick-up point: À l’accueil, maison principale$/);
   await new Promise((resolve) => { setImmediate(resolve); });
-  const push = pushes.find((p) => p.payload.title === `Commande client #${orderId}`);
+  const push = pushes.find((p) => p.payload.title.startsWith('Achat boutique'));
   // A slot past midnight (an evening run) names its day: « à retirer lun. 16 nov. 0 h ».
   assert.match(push.payload.body, /2 × Panier de bois à retirer (\S+ \d{1,2} \S+ )?\d{1,2} h( \d{2})? \(sur la note\)$/);
   const row = (await call('GET', '/api/guest-app/orders')).body.orders.find((o) => o.id === orderId);

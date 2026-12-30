@@ -50,6 +50,6 @@ test('the labels of an arrival line, the staff push of an arrival order and the 
   assert.equal(labels.lineLabel(line), 'Arrivée à 14 h 30 · bain 17 h → 18 h');
   assert.equal(labels.lineLabel({ kind: 'arrivalTime', time: '14:00' }, 'en'), 'Arrival at 14:00');
   assert.equal(labels.unitLabel({ kind: 'arrivalTime', time: '14:00' }), 'Arrivée à 14 h');
-  const push = labels.pushText({ lines: [line], payment: 'card', collectAt: 'arrival' }, { lodging: 'La Granja', firstName: 'Claire' });
+  const push = labels.pushText({ lines: [line], payment: 'card', collectAt: 'arrival' }, { lodging: 'La Granja' });
   assert.match(push, /Arrivée à 14 h 30/);
 });

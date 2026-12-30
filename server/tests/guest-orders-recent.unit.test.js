@@ -7,6 +7,8 @@ const assert = require('node:assert/strict');
 const { summarizeRecent } = require('../controllers/ordersAdminController');
 const labels = require('../orderLabels');
 
+const { wallClockToDate } = require('../../sdk').coreModule('stayWindow');
+
 const { addOption, db, openOrdering, seedStay, sell } = fx;
 
 const CIDER = addOption({ id: 311, title: 'Cidre', price: 6 });
@@ -37,6 +39,21 @@ async function withOrder(name, fn) {
 
 withOrder('rule 44: the push of an order of a stay opens the stay\'s fiche', async ({ stayId, pushes }) => {
   assert.equal(pushes[0].payload.url, `/reservations/${stayId}`);
+});
+
+test('rule 44: the push shows the dates of the stay until its check-in hour, not after', async () => {
+  const { startDate, endDate } = db.prepare('SELECT startDate, endDate FROM reservations WHERE id = ?').get(seedStay({ start: 2, end: 5, checkedIn: 0 }));
+  const dates = ` · du ${labels.dayLabel(startDate)} au ${labels.dayLabel(endDate)}`;
+  for (const [hour, shown] of [['15:59', dates], ['16:00', '']]) {
+    const stayId = seedStay({ start: 2, end: 5, checkedIn: 0 });
+    const ctx = await openOrdering(stayId, { now: wallClockToDate(startDate, hour) });
+    try {
+      const res = await ctx.call('POST', '/public/v1/guest/orders', { lines: [{ kind: 'option', id: CIDER, quantity: 1 }], payment: 'note' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      await new Promise((resolve) => { setImmediate(resolve); });
+      assert.match(ctx.pushes[0].payload.body, new RegExp(`^La Granja${shown.replaceAll('.', '\\.')}\\nAchat : 1 × Cidre`), hour);
+    } finally { await ctx.close(); }
+  }
 });
 
 test('rule 44: an order to refund, or one of an outside session, opens the order on « Commandes clients »', () => {

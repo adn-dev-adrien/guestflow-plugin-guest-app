@@ -18,11 +18,11 @@ test('rule 55 — an order sold tells the staff once; the same article sold by t
   const stayId = seedStay();
   const ctx = await openOrdering(stayId);
   try {
-    const { orderId } = (await ctx.call('POST', '/public/v1/guest/orders', { lines: [{ kind: 'option', id: CIDER, quantity: 2 }], payment: 'note' })).body.data;
+    await ctx.call('POST', '/public/v1/guest/orders', { lines: [{ kind: 'option', id: CIDER, quantity: 2 }], payment: 'note' });
     await flush();
     assert.equal(ctx.pushes.length, 1);
     assert.match(ctx.pushes[0].payload.body, /2 × Cidre observé/);
-    assert.equal(ctx.pushes[0].payload.title, `Commande client #${orderId}`);
+    assert.equal(ctx.pushes[0].payload.title, 'Achat boutique — Marie Le Goff-Durand');
     assert.equal(extraSale.sell(stayId, [{ articleRef: `option:${CIDER}`, quantity: 1 }], { source: 'fiche' }).status, 200);
     await flush();
     assert.equal(ctx.pushes.length, 1, 'a sale of the fiche is no order');

@@ -604,12 +604,15 @@ function buildOrdersController({
   /** Rule 44 — « Commandes clients »: the staff who subscribed are told of an order sold (the `extraSale.sold` observer) or of a paid one that could not be honoured. Best effort. */
   function notifyStaff(order, { conflict = false, refundCents = 0, reason: trueReason = null } = {}) {
     const stay = stays().byId(order.reservationId) || {};
-    const text = labels.pushText(order, { lodging: stayNameOf(stay), firstName: stay.clientFirstName, now: now() });
+    const at = now();
+    const dates = at < wallClockToDate(stay.startDate, stay.checkInTime || '15:00') ? `du ${labels.dayLabel(stay.startDate)} au ${labels.dayLabel(stay.endDate)}` : '';
+    const text = labels.pushText(order, { lodging: stayNameOf(stay), dates, now: at });
+    const name = [stay.clientFirstName, stay.clientLastName].filter(Boolean).join(' ');
     const refund = refundCents > 0 ? `${text} — trop-perçu de ${labels.priceLabel(refundCents / 100)} à rembourser` : text;
     const reason = trueReason || (isArrivalOrder(order) ? 'heure ou séance plus disponible' : 'créneau, article ou prix plus disponible');
     const body = conflict ? `${text} — payée, mais ${reason} : à rembourser` : refund;
     Promise.resolve()
-      .then(() => push().sendToPref('guest-orders', { title: conflict ? 'Commande client à rembourser' : `Commande client #${order.id}`, body, url: labels.staffTarget(order, { conflict }) }))
+      .then(() => push().sendToPref('guest-orders', { title: labels.pushTitle(name, { conflict }), body, url: labels.staffTarget(order, { conflict }) }))
       .catch(() => {});
   }
 

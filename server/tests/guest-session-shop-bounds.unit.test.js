@@ -86,7 +86,8 @@ test('rule 18: « Régler sur place » writes the lines to the booking’s end-o
   assert.deepEqual(ctx.state.added[0].lines, [{ articleRef: 'option:10', quantity: 2 }, { articleRef: 'option:11', quantity: 1 }]);
   assert.match(ctx.state.added[0].history, /^Commande client #\d+$/);
   assert.equal(ctx.pushes.length, 1);
-  assert.match(ctx.pushes[0][1].body, /^Bain nordique · 19:00–21:00 · Marie — 2 × Bière locale, 1 × Planche apéro pour 20 h/);
+  assert.equal(ctx.pushes[0][1].title, 'Achat boutique — Marie');
+  assert.match(ctx.pushes[0][1].body, /^Bain nordique · 19:00–21:00\nAchat : 2 × Bière locale, 1 × Planche apéro pour 20 h/);
   const orders = await ctx.call('GET', `${GUEST}/orders`);
   assert.equal(orders.body.data.orders.length, 1);
   assert.equal(orders.body.data.orders[0].total, 26);
