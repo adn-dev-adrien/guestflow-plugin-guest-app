@@ -33,6 +33,13 @@ describe('the views of the app', () => {
     await waitFor(() => expect(bodies(views)).toEqual([{ screen: 'booklet', detail: 'depart' }]));
   });
 
+  it('a screen whose module the lodging does not show goes home: only the home is recorded', async () => {
+    const { views } = stubApi(baseRoutes({ 'GET /me': ME_STAY, 'POST /views': { recorded: true } }));
+    renderApp('/recharge');
+    await screen.findByRole('heading', { name: 'Bonjour Marie' });
+    await waitFor(() => expect(bodies(views)).toEqual([{ screen: 'home' }]));
+  });
+
   it('records the screen again after 30 minutes away, not after 29', async () => {
     const { views } = stubApi(baseRoutes({ 'GET /me': ME_STAY, 'POST /views': { recorded: true } }));
     renderApp('/');

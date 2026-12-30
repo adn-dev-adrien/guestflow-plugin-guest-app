@@ -12,23 +12,12 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { Link as RouterLink } from 'react-router';
 import {
-  EmptyState, ErrorAlert, LoadingState, PageActionBar, StatusBadge, TableCard, withFrom,
+  EmptyState, ErrorAlert, LoadingState, PageActionBar, Panel, StatusBadge, TableCard, withFrom,
 } from '../sdk';
 import guestAppApi from './guestAppApi';
 
 const PERIODS = [{ value: 1, label: 'Ce mois' }, { value: 3, label: '3 mois' }, { value: 12, label: '12 mois' }];
 const EMPTY = 'Aucune visite sur cette période.';
-
-function Section({ title, children }) {
-  return (
-    <Card variant="outlined">
-      <CardContent>
-        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700, mb: 1.5 }}>{title}</Typography>
-        {children}
-      </CardContent>
-    </Card>
-  );
-}
 
 function Line({ label, hint, value }) {
   return (
@@ -59,10 +48,10 @@ function ExpandButton({ open, guest, onClick }) {
   );
 }
 
-function Detail({ stay }) {
+function Detail({ stay, screens = false }) {
   return (
     <Box sx={{ py: 1 }}>
-      {stay.screensLabel ? <Typography variant="body2" sx={{ mb: 0.5 }}>{`Écrans : ${stay.screensLabel}`}</Typography> : null}
+      {screens && stay.screensLabel ? <Typography variant="body2" sx={{ mb: 0.5 }}>{`Écrans : ${stay.screensLabel}`}</Typography> : null}
       {stay.contents.length
         ? <List>{stay.contents.map((c) => <Line key={c.key} label={c.label} hint={c.screenLabel} value={c.countLabel} />)}</List>
         : <Typography variant="body2" color="text.secondary">Aucun contenu ouvert.</Typography>}
@@ -98,7 +87,7 @@ function Stays({ stays }) {
                 {stay.opened ? <ExpandButton open={openKey === stay.key} guest={stay.guest} onClick={() => toggle(stay.key)} /> : <span />}
                 {ficheButton(stay)}
               </Stack>
-              <Collapse in={openKey === stay.key} unmountOnExit><Detail stay={stay} /></Collapse>
+              <Collapse in={openKey === stay.key} unmountOnExit><Detail stay={stay} screens /></Collapse>
             </CardContent>
           </Card>
         ))}
@@ -149,15 +138,15 @@ function Report({ data }) {
         ].map(([value, label, share]) => (
           <Card key={label} variant="outlined">
             <CardContent>
-              <Typography variant="h5" component="p" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{share ? `${value} (${share})` : value}</Typography>
-              <Typography variant="body2" color="text.secondary">{label}</Typography>
+              <Typography variant="kpiValue" component="p">{share ? `${value} (${share})` : value}</Typography>
+              <Typography variant="kpiLabel" component="p">{label}</Typography>
             </CardContent>
           </Card>
         ))}
       </Box>
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, alignItems: 'start' }}>
-        <Section title="Écrans">
+        <Panel labelComponent="h2" label="Écrans">
           <List>
             {screens.map((screen) => (
               <Box component="li" key={screen.key} sx={{ py: 0.5 }}>
@@ -171,24 +160,24 @@ function Report({ data }) {
               </Box>
             ))}
           </List>
-        </Section>
+        </Panel>
         <Stack spacing={2}>
-          <Section title="Contenus les plus ouverts">
+          <Panel labelComponent="h2" label="Contenus les plus ouverts">
             {contents.opened.length
               ? <List>{contents.opened.map((c) => <Line key={c.key} label={c.label} hint={c.screenLabel} value={c.valueLabel} />)}</List>
               : <Typography variant="body2" color="text.secondary">Aucun contenu ouvert.</Typography>}
-          </Section>
-          <Section title="Jamais ouverts">
-            {contents.unopened.length
-              ? <List>{contents.unopened.map((c) => <Line key={c.key} label={c.label} hint={c.screenLabel} />)}</List>
-              : <Typography variant="body2" color="text.secondary">Tout a été ouvert.</Typography>}
-          </Section>
+          </Panel>
+          {contents.unopened.length ? (
+            <Panel labelComponent="h2" label="Jamais ouverts">
+              <List>{contents.unopened.map((c) => <Line key={c.key} label={c.label} hint={c.screenLabel} />)}</List>
+            </Panel>
+          ) : null}
         </Stack>
       </Box>
 
       {stays.length ? (
         <Box>
-          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700, mb: 1.5 }}>Séjours</Typography>
+          <Typography variant="sectionHeader" component="h2" sx={{ mb: 1.5 }}>Séjours</Typography>
           <Stays stays={stays} />
         </Box>
       ) : null}

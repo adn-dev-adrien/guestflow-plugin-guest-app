@@ -118,7 +118,8 @@ function Root() {
   const bare = !session.me || pathname.startsWith('/s/') || pathname.startsWith('/a/') || pathname.startsWith('/l/') || pathname.startsWith('/d/') || pathname.startsWith('/b/') || pathname === '/retrouver';
 
   // specs/guest-app/guest-app-usage.md rule 1 — recorded here, not in the pages, which the studio's preview renders too.
-  const shown = screenOf(pathname);
+  const { has } = useModules();
+  const shown = screenOf(pathname, has);
   useView(session.me && !bare ? shown.screen : null, shown.detail);
 
   useEffect(() => { document.documentElement.lang = session.lang; }, [session.lang]);
@@ -131,7 +132,6 @@ function Root() {
   }, [vars]);
 
   // Rule 9 — the page and its map are fetched at idle once the lodging shows « Pratique », so they are in hand when the network is not.
-  const { has } = useModules();
   const placesShown = Boolean(session.me) && has('places');
   useEffect(() => {
     if (!placesShown) return undefined;

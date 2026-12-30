@@ -109,7 +109,7 @@ export default {
     ],
     'nav.items': [
       { path: '/commandes-app', label: 'Commandes clients', Icon: RoomServiceOutlinedIcon, after: '/planning' },
-      { path: '/utilisation-app', label: 'Utilisation de l’appli', Icon: BarChartOutlinedIcon, after: '/commandes-app' },
+      { path: '/utilisation-app', label: 'Utilisation de l’appli', Icon: BarChartOutlinedIcon, after: '/planning' },
     ],
     // specs/guest-app/guest-app-ev-charging.md rule 4 — who the garage socket bills, a line of the home (admin and « Accueil »).
     'dashboard.status': [{ key: 'ev-charge', order: 10, Component: lazy(() => import('./EvChargingHomeLine')) }],

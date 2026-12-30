@@ -10,16 +10,18 @@ import { device } from '../services/device';
 export const STAFF_MARK = 'staff';
 const AWAY_MS = 30 * 60 * 1000;
 
+// The address, the screen, and the module that opens it: without that module the route goes home and nothing was shown.
 const SCREEN_OF = [
-  ['/livret', 'booklet'], ['/boutique/bain', 'bath'], ['/bain/', 'bath'], ['/boutique', 'shop'], ['/panier', 'cart'], ['/couchages', 'beds'],
-  ['/voyageurs', 'party'], ['/commande', 'orders'], ['/activites', 'activities'], ['/pratique', 'places'], ['/domaine', 'estate'],
-  ['/recharge', 'evCharging'], ['/domotique', 'homeAutomation'],
+  ['/livret', 'booklet', 'booklet'], ['/boutique/bain', 'bath', 'shop'], ['/bain/', 'bath', 'shop'], ['/boutique', 'shop', 'shop'], ['/panier', 'cart', 'shop'],
+  ['/couchages', 'beds'], ['/voyageurs', 'party'], ['/commande', 'orders'], ['/activites', 'activities', 'soliomap'], ['/pratique', 'places', 'places'],
+  ['/domaine', 'estate', 'estate'], ['/recharge', 'evCharging', 'evCharging'], ['/domotique', 'homeAutomation', 'home'],
 ];
 
-/** `{ screen, detail? }` of a route; a booklet page is the only content the address carries. No screen: `screen` is null. */
-export function screenOf(pathname) {
+/** `{ screen, detail? }` of a route; a booklet page is the only content the address carries. No screen: `screen` is null. `has`: the modules shown. */
+export function screenOf(pathname, has) {
   if (pathname === '/') return { screen: 'home' };
-  const [, screen = null] = SCREEN_OF.find(([prefix]) => pathname.startsWith(prefix)) || [];
+  const [, screen, module] = SCREEN_OF.find(([prefix]) => pathname.startsWith(prefix)) || [];
+  if (!screen || (module && !has(module))) return { screen: null };
   const slug = screen === 'booklet' ? pathname.split('/')[2] : null;
   return { screen, ...(slug ? { detail: decodeURIComponent(slug) } : {}) };
 }
