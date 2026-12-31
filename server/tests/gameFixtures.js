@@ -50,18 +50,19 @@ const library = async (ctx) => (await ctx.call('GET', `${URL}/games`)).body.data
 const reserve = (ctx, id) => ctx.call('POST', `${URL}/games/${id}/reserve`, {});
 const order = (ctx, id, payment = 'note') => ctx.call('POST', `${URL}/games/${id}/order`, { payment });
 
-/** The card link of `orderId` paid, as the poller applies it. */
-async function payCard(ctx, orderId) {
-  const link = db.prepare('SELECT * FROM payment_links WHERE id = ?').get(orderRow(orderId).paymentLinkId);
+/** A payment link paid, as the poller applies it. */
+async function payLink(ctx, link) {
   ctx.card.pay(link.providerLinkId);
   await processPaidLink({
     ...buildPaymentEffectDeps(), link: paymentLinksModel.findById(link.id), paidPayment: { paid: true, paymentId: `pay_${link.providerLinkId}`, paidAt: new Date().toISOString() },
   });
 }
 
+const payCard = (ctx, orderId) => payLink(ctx, db.prepare('SELECT * FROM payment_links WHERE id = ?').get(orderRow(orderId).paymentLinkId));
+
 /** The pushes leave after the answer. */
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 20); });
 
 module.exports = {
-  ...fx, ADMIN, URL, addGame, gameLines, library, loanRows, open, order, orderRow, payCard, reserve, reset, settle, stayRow,
+  ...fx, ADMIN, URL, addGame, gameLines, library, loanRows, open, order, orderRow, payCard, payLink, reserve, reset, settle, stayRow,
 };

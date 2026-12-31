@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import guestAppApi from './guestAppApi';
 import GamePhoto from './GamePhoto';
+import { GAMES_MOVED } from './gamesMoved';
 
 const isComplete = (game) => game.answer === 'returned'
   || (game.answer === 'missing' && (!game.replacementLabel || (game.billed !== null && game.billed !== undefined)));
@@ -50,6 +51,7 @@ export default function SasGamesStep({ data, onRefresh }) {
     setError(null);
     try {
       await guestAppApi.gameLoanAction(id, action, body);
+      window.dispatchEvent(new Event(GAMES_MOVED));
     } catch (err) {
       setError(err.message || 'La réponse n’a pas pu être enregistrée.');
     }

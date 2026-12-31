@@ -25,6 +25,7 @@ const {
 } = require('../games');
 const { PUSH_CHANNEL, orderLines, releaseAt } = require('../gameLoans');
 const { createGameRecipe } = require('../gameRecipe');
+const { isGameOrder } = require('../models/ordersModel');
 const { receiveArchive, writeZip } = require('../recipeArchive');
 
 const publicHttp = sdk.coreModule('publicHttp');
@@ -36,7 +37,7 @@ const CLIENT_KEY = /^[A-Za-z0-9._:-]{8,100}$/;
 const ACTIONS = Object.freeze(['hand', 'return', 'missing', 'cancel', 'undo', 'scrap']);
 const PICKUP_DEFAULT = Object.freeze({ fr: 'Au bâtiment d’accueil', en: 'At the reception building' });
 // The Studio sends these back with a game; none of them is written from it.
-const READ_ONLY = Object.freeze(['key', 'removed', 'id', 'published', 'media', 'freeLabel', 'committed', 'statusLabel']);
+const READ_ONLY = Object.freeze(['key', 'removed', 'id', 'published', 'media', 'freeLabel', 'committed', 'statusLabel', 'storedCopies']);
 const DONE = Object.freeze({
   hand: (name) => `${name} remis.`,
   return: (name) => `${name} rendu.`,
@@ -107,8 +108,8 @@ function buildGamesController({
   };
 
   /** Rule 18 — one push per request of a guest. Best effort. */
-  function tellStaff(stay, game, { ordered, billing }) {
-    const price = euros(game.priceCents);
+  function tellStaff(stay, game, { ordered, billing, orderId = null }) {
+    const price = euros(orderedCents(orderId));
     const how = { card: `${price} payés par carte`, note: `${price} sur la note`, free: 'offert' }[billing] || 'gratuit';
     const payload = {
       title: `${fullName(stay)} ${ordered ? 'commande' : 'réserve'} « ${game.name.fr} »`,
@@ -171,7 +172,7 @@ function buildGamesController({
 
       const toOrder = Boolean(price) && !ordered;
       // Outside the residence the action still says what the game offers; `canOrder` says it cannot be taken yet.
-      const blocked = Boolean(own) || soldOut || (resident && ((borrowable && atLimit) || (toOrder && !open)));
+      const blocked = game.published === false || Boolean(own) || soldOut || (resident && ((borrowable && atLimit) || (toOrder && !open)));
       let note = null;
       if (own) note = noteOf(own, game);
       else if (soldOut) note = W.taken;
@@ -229,9 +230,13 @@ function buildGamesController({
   /** The guest's own library; `simulated` are a demo session's loans, written nowhere. */
   function guestView(guest, lang, simulated = []) {
     const stay = liveStayOf(guest);
+    // Rule 36 — a game taken offline stays with the guest who holds it, or who bought its address.
+    const holding = [...loans().held(now()), ...simulated];
+    const own = stay && !stay.demo ? loans().ownGames(stay.id) : new Set();
+    const kept = (game) => own.has(game.id) && (Boolean(game.url) || holding.some((l) => l.gameId === game.id && l.reservationId === Number(stay.id)));
     return library({
-      shown: games().published(),
-      held: [...loans().held(now()), ...simulated],
+      shown: games().all().filter((game) => game.published || kept(game)),
+      held: holding,
       stay,
       resident: residentOf(guest),
       open: stay ? shopState(collectionOf(stay)).open : false,
@@ -292,7 +297,7 @@ function buildGamesController({
       return answerList(req, res, [demoLoan(stay, gameId)]);
     }
     const loan = loans().reserve(stay.id, gameId);
-    tellStaff(stay, games().get(gameId), { ordered: false, billing: loan.billing });
+    tellStaff(stay, games().get(gameId), { ordered: false, billing: loan.billing, orderId: loan.orderId });
     return answerList(req, res);
   });
 
@@ -301,6 +306,15 @@ function buildGamesController({
     if (!stay.demo) loans().cancelOwn(stay.id, Number(req.params.id));
     return answerList(req, res);
   });
+
+  /** Rule 35 — a card payment left unfinished gives way to the game's next order: only one of them can be paid. */
+  function withdrawWaiting(reservationId, gameId, at) {
+    orders().listForStay(reservationId).filter((o) => isGameOrder(o) && o.status === 'awaiting_payment' && o.lines[0].id === gameId).forEach((waiting) => {
+      if (orders().markAbandoned(waiting.id, at) && waiting.paymentLinkId) withdrawLink(waiting.paymentLinkId);
+    });
+  }
+  /** Best effort: the link lapses within 30 minutes anyway. */
+  const withdrawLink = (linkId) => Promise.resolve().then(() => payments().withdrawBasketLink(linkId)).catch(() => {});
 
   const order = guarded(async (req, res) => {
     const body = req.body || {};
@@ -334,12 +348,14 @@ function buildGamesController({
 
     if (body.payment === 'note') {
       const written = loans().orderOnNote(stay.id, gameId, { sessionId, clientKey });
-      tellStaff(stay, games().get(gameId), { ordered: true, billing: 'note' });
+      withdrawWaiting(stay.id, gameId, at);
+      tellStaff(stay, games().get(gameId), { ordered: true, billing: 'note', orderId: written.id });
       return confirmed(written.id);
     }
     // Rule 35 — a card order reserves nothing and is told to nobody until it is paid.
     if (!paymentProviders.active()) throw new GameRefusal('CARD_UNAVAILABLE');
     const game = loans().judgeOrder(stay.id, gameId, at);
+    withdrawWaiting(stay.id, gameId, at);
     const created = orders().create({
       reservationId: stay.id, sessionId, payment: 'card', status: 'awaiting_payment', lines: orderLines(game), total: game.priceCents / 100,
       heldUntil: new Date(at.getTime() + HOLD_MS).toISOString(), clientKey, collectAt: collectionOf(stay), now: at,
@@ -350,8 +366,14 @@ function buildGamesController({
         source: 'guestOrder', ref: created.id, title: `Commande #${created.id}`, lines: [{ title: game.name.fr, amountCents: game.priceCents }],
       }, { redirectUrl: host ? `https://${host}/commande/${created.id}` : null });
       orders().setPaymentLink(created.id, link.linkId, link.url);
+      if (orders().findById(created.id).status === 'abandoned') {
+        // Another order of the game was taken while this link was being minted.
+        withdrawLink(link.linkId);
+        throw new GameRefusal('PAYMENT_UNAVAILABLE');
+      }
       return publicHttp.ok(res, { orderId: created.id, paymentUrl: link.url });
     } catch (err) {
+      if (err instanceof GameRefusal) throw err;
       orders().markFailed(created.id, now());
       throw new GameRefusal('PAYMENT_UNAVAILABLE', { status: (err && err.httpStatus) || 502 });
     }
@@ -360,7 +382,7 @@ function buildGamesController({
   /** A card payment of a game committed: the push leaves once the transaction is over. */
   const paidNotice = (paidOrder) => {
     const game = games().get(paidOrder.lines[0].id);
-    if (game) tellStaff(loans().stayOf(paidOrder.reservationId), game, { ordered: true, billing: 'card' });
+    if (game) tellStaff(loans().stayOf(paidOrder.reservationId), game, { ordered: true, billing: 'card', orderId: paidOrder.id });
   };
 
   // ---------------------------------------------------------------- the operator
@@ -445,6 +467,7 @@ function buildGamesController({
     }
     try {
       const loan = loans().give({ gameId: Number(gameId), reservationId: Number(reservationId), billing });
+      withdrawWaiting(loan.reservationId, loan.gameId, now());
       return answer(req, res, `${nameOf(loan)} remis à ${fullName(loans().stayOf(loan.reservationId))}.`, loan.lastGesture ? loan.id : null);
     } catch (err) {
       return staffRefusal(res, err);
@@ -514,6 +537,7 @@ function buildGamesController({
         maxPlayers: game.maxPlayers,
         duration: game.duration || '',
         copies: game.copies,
+        storedCopies: game.copies,
         url: game.url || '',
         price: game.priceCents ? game.priceCents / 100 : null,
         replacementPrice: game.replacementCents ? game.replacementCents / 100 : null,
@@ -533,6 +557,7 @@ function buildGamesController({
     const held = loans().held(now());
     const current = new Map(games().all().map((g) => [g.id, g]));
     const seen = new Set();
+    const ordered = new Set(loans().residents().flatMap((stay) => [...loans().ownGames(stay.id)]));
     const checked = list.map((entry, index) => {
       const refuse = (field, message) => { errors[`${index}.${field}`] = message; };
       const id = entry.id ?? null;
@@ -540,7 +565,7 @@ function buildGamesController({
       seen.add(id);
       if (entry.removed === true && id !== null) {
         const gone = current.get(id);
-        if (gone && committedOf(id, held)) errors[''] = `« ${gone.name.fr} » est réservé ou chez un client : il ne peut pas être supprimé.`;
+        if (gone && (committedOf(id, held) || ordered.has(id))) errors[''] = `« ${gone.name.fr} » est commandé, réservé ou chez un client : il ne peut pas être supprimé.`;
         return { id, removed: true };
       }
       const verdict = validateGame(Object.fromEntries(Object.entries(entry).filter(([key]) => !READ_ONLY.includes(key))));
@@ -548,6 +573,8 @@ function buildGamesController({
       if (!verdict.game) return null;
       if (media().missing(verdict.game.mediaIds).length) refuse('mediaIds', 'Une photo est introuvable.');
       const committed = id === null ? 0 : committedOf(id, held);
+      // A copy taken out of the stock while the screen was open must not come back with the save.
+      if (id !== null && current.has(id) && entry.storedCopies !== undefined && entry.storedCopies !== current.get(id).copies) refuse('copies', 'Le stock a changé : rechargez l’écran.');
       // Rule 20 — never below what is reserved or out.
       if (verdict.game.copies < committed) refuse('copies', `${committed} réservé(s) ou chez des clients : pas moins d’exemplaires.`);
       const published = entry.published === true;

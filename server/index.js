@@ -217,7 +217,8 @@ function buildGuestApi({
   const estateCards = once(() => createEstateCardsModel(db()));
   const onlineEstateCards = () => estateCards().countPublished();
   const gamesModel = once(() => createGamesModel(db()));
-  const onlineGames = () => gamesModel().countPublished();
+  // A guest keeps the library while they hold or have bought a game, even with none online any more.
+  const onlineGames = (stayId = null) => gamesModel().countPublished() || (stayId ? gameLoans().ownGames(stayId).size : 0);
   const notePayments = once(() => createNotePaymentsModel(db()));
   const evCharges = once(() => createEvChargesModel(db()));
   const views = once(() => createViewsModel(db()));

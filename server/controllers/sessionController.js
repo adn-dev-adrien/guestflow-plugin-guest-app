@@ -61,7 +61,7 @@ function buildSessionController({
   appName = () => null, soliomapEmbed = () => false, bathCards = () => [], arrivalCard = () => null, arrivalSignalOf = () => null, estateCard = () => null, babyBedOf = () => null, bedsCardOf = () => null, homeReady = () => false, evReady = () => false, evCardOf = () => null, destinationSet = () => false, publishedPlaces = () => 0, onlineEstateCards = () => 0, onlineGames = () => 0,
   pending = () => null, shareUrl = () => null, visitKeys = () => [], visitMe = () => null, demoBlock = () => ({}), bathSpaces = () => ({ findEnabled: () => null }),
 }) {
-  function factsOf(lodging) {
+  function factsOf(lodging, guest = null) {
     return {
       ...lodgings().soldCounts(lodging.propertyId),
       gateAccess: registry.isLive('gate-access'),
@@ -73,7 +73,7 @@ function buildSessionController({
       evReady: evReady(),
       publishedPlaces: publishedPlaces(),
       onlineEstateCards: onlineEstateCards(),
-      onlineGames: onlineGames(),
+      onlineGames: onlineGames(guest && guest.stay && !guest.stay.demo ? guest.stay.id : null),
     };
   }
 
@@ -96,12 +96,12 @@ function buildSessionController({
     };
   }
 
-  const shownFor = (lodging, mode, lang, guest = null) => shownModules(lodging.modules, factsOf(lodging), mode, lang, openingsOf(guest, now()));
+  const shownFor = (lodging, mode, lang, guest = null) => shownModules(lodging.modules, factsOf(lodging, guest), mode, lang, openingsOf(guest, now()));
 
   /** Rules 6-9 — the tiles of the session: open ones as before, locked ones with the toast's words, timed ones with their instant and their « new » mark. */
   function tilesFor(guest, lang, at) {
     const { lodging, mode } = guest;
-    return tileEntries(lodging.modules, factsOf(lodging), mode, lang, openingsOf(guest, at)).map(({ opensAt, locked, ...tile }) => {
+    return tileEntries(lodging.modules, factsOf(lodging, guest), mode, lang, openingsOf(guest, at)).map(({ opensAt, locked, ...tile }) => {
       if (!opensAt) return tile;
       if (locked) return { ...tile, locked: true, opensAt: opensAt.toISOString(), lockedMessage: lockedMessage(opensAt, at, lang) };
       const until = newUntil(opensAt, at);

@@ -70,3 +70,12 @@ it('a guest’s request appears at the next poll', async () => {
   await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
   expect(screen.getByRole('button', { name: 'Remis' })).toBeInTheDocument();
 });
+
+it('rule 24: a loan answered in the departure SAS moves here at once', async () => {
+  guestAppApi.getGameLoans.mockResolvedValue(view());
+  renderWith(<GameLoansHomeLine />);
+  await screen.findByRole('region', { name: 'Ludothèque' });
+  const before = guestAppApi.getGameLoans.mock.calls.length;
+  window.dispatchEvent(new Event('guest-app:games-moved'));
+  await waitFor(() => expect(guestAppApi.getGameLoans.mock.calls.length).toBe(before + 1));
+});

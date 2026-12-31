@@ -59,6 +59,8 @@ withStudio('upload, save, reorder and remove; a lent game keeps its copies and s
   ctx.db.prepare("INSERT INTO guest_game_loans (gameId, reservationId, status, outAt) VALUES (?, 999, 'out', '2099-01-01T10:00:00Z')").run(stored[0].id);
   const fewer = await ctx.put(...SCREEN, { games: [{ ...stored[0], copies: 0 }, stored[1]] });
   assert.ok(fewer.body.errors['games.0.copies'], JSON.stringify(fewer.body));
+  const stale = await ctx.put(...SCREEN, { games: [stored[0], { ...stored[1], storedCopies: 2 }] });
+  assert.match(stale.body.errors['games.1.copies'], /stock a changé/, 'a copy scrapped while the screen was open');
   const gone = await ctx.put(...SCREEN, { games: [stored[1], { ...stored[0], removed: true }] });
   assert.match(gone.body.errors.games, /Dixit/);
 

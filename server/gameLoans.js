@@ -62,6 +62,12 @@ function createGameLoans({
     return offered ? { billing: 'free', orderId: null } : null;
   }
 
+  /** The games a stay holds or has ordered: what a game taken offline still shows it (rule 36), and what the Studio may not delete. */
+  const ownGames = (reservationId, at = now()) => new Set([
+    ...held(at).filter((l) => l.reservationId === Number(reservationId)).map((l) => l.gameId),
+    ...orders().listForStay(reservationId).filter((o) => isGameOrder(o) && STANDING.includes(o.status)).map((o) => o.lines[0].id),
+  ]);
+
   /** Rules 9, 10, 20 — a copy free for this stay, within its limit. The operator is not bound by the limit. */
   function judgeStock(game, reservationId, at, { bounded = true } = {}) {
     const list = held(at);
@@ -199,7 +205,7 @@ function createGameLoans({
   }
 
   /**
-   * Rule 37 — an order cancelled from here: its note line removed (a card payment is refunded by hand, its line stays), its reservation released.
+   * Rule 37 — an order cancelled from here: its note line removed (money already taken is refunded by hand, its line stays), its reservation released.
    */
   function cancelOrder(orderId, at, actor) {
     const order = orders().findById(orderId);
@@ -207,7 +213,8 @@ function createGameLoans({
       if (order.payment !== 'card') {
         stayLines().orderLines(order.reservationId).filter((l) => l.orderId === order.id).forEach((l) => {
           const removed = sale().removeLine(order.reservationId, l.ref, { now: at, actor });
-          if (removed.status !== 200) throw new GameRefusal('LOAN_GONE', { status: removed.status, message: removed.body && removed.body.error });
+          // A line settled mid-stay is money taken, like a card payment: it stays, and is given back by hand.
+          if (removed.status !== 200 && (removed.body || {}).code !== 'LINE_PAID') throw new GameRefusal('LOAN_GONE', { status: removed.status, message: removed.body && removed.body.error });
         });
       }
       orders().cancelByOperator(order.id, { now: at });
@@ -229,7 +236,8 @@ function createGameLoans({
     const at = now();
     if (!resident(stayOf(reservationId), at)) throw new GameRefusal('NOT_IN_RESIDENCE');
     const own = heldBy(reservationId, gameId, at);
-    if (own) return own.status === 'reserved' ? handOver(own, at) : own;
+    // Already theirs: nothing is written, so nothing is there to undo.
+    if (own) return own.status === 'reserved' ? handOver(own, at) : { ...own, lastGesture: null };
     const game = offeredGame(gameId);
     if (game.copies < 1) throw new GameRefusal('GAME_NOT_FOUND');
     judgeStock(game, reservationId, at, { bounded: false });
@@ -252,8 +260,17 @@ function createGameLoans({
     if (loan.status === 'out') return loan;
     const at = now();
     if (!holds(loan, at)) throw new GameRefusal('LOAN_GONE');
+    // A stay extended takes back the reservation its end had released: the copy may have gone to another guest meanwhile.
+    const game = games().get(loan.gameId);
+    if (!game || games().openLoans().filter((l) => l.gameId === game.id && l.status === 'out').length >= game.copies) throw new GameRefusal('GAME_TAKEN');
     return handOver(loan, at);
   });
+
+  /** A returned game goes back out: its copy must still be there. */
+  function judgeReopening(loan, game, at) {
+    if (!game || heldBy(loan.reservationId, loan.gameId, at)) throw new GameRefusal('LOAN_GONE');
+    judgeStock(game, loan.reservationId, at, { bounded: false });
+  }
 
   const replacementRef = (loan) => `game-lost:${loan.id}`;
 
@@ -280,14 +297,16 @@ function createGameLoans({
     });
   });
 
-  /** Rules 23-24 — « Pas rendu », and whether the replacement goes on the note. */
+  /** Rules 23-24 — « Pas rendu », and whether the replacement goes on the note. A game the SAS still asks about can go from « Rendu » back to it. */
   const missing = (loanId, { bill, actor = null }) => transaction(() => {
     const loan = loanOf(loanId);
-    if (loan.status !== 'out') throw new GameRefusal('LOAN_GONE');
+    const reopened = loan.status === 'returned' && departureLoans(loan.reservationId).some((l) => l.id === loan.id);
+    if (loan.status !== 'out' && !reopened) throw new GameRefusal('LOAN_GONE');
     const game = games().get(loan.gameId);
     const cents = game && game.replacementCents;
     if (cents && typeof bill !== 'boolean') throw new GameRefusal('BILL_REQUIRED');
     const at = now();
+    if (reopened) judgeReopening(loan, game, at);
     let ref = loan.replacementRef;
     if (cents && bill && !ref) {
       ref = replacementRef(loan);
@@ -296,7 +315,9 @@ function createGameLoans({
       removeLine(loan.reservationId, ref, at, actor);
       ref = null;
     }
-    return games().updateLoan(loan.id, { missingAt: loan.missingAt || at.toISOString(), replacementRef: ref, lastGesture: null });
+    return games().updateLoan(loan.id, {
+      status: 'out', closedAt: null, missingAt: loan.missingAt || at.toISOString(), replacementRef: ref, lastGesture: null,
+    });
   });
 
   /** The operator cancels a reservation; the one that created the order cancels it too (rule 37). */
@@ -329,8 +350,7 @@ function createGameLoans({
     }
     if (loan.lastGesture === 'return') {
       const game = games().get(loan.gameId);
-      if (!game || heldBy(loan.reservationId, loan.gameId, at)) throw new GameRefusal('LOAN_GONE');
-      judgeStock(game, loan.reservationId, at, { bounded: false });
+      judgeReopening(loan, game, at);
       return games().updateLoan(loan.id, { status: 'out', closedAt: null, lastGesture: null });
     }
     return loan;
@@ -368,7 +388,7 @@ function createGameLoans({
   }
 
   return {
-    cancel, cancelOwn, coveringOf, departureLoans, freeOf, give, giveBack, hand, held, judgeOrder, missing, orderOnNote, paid, reserve, resident, residents, scrap, stayGone, stayOf, stayOver, undo, unanswered,
+    cancel, cancelOwn, coveringOf, departureLoans, freeOf, give, giveBack, hand, held, judgeOrder, missing, orderOnNote, ownGames, paid, reserve, resident, residents, scrap, stayGone, stayOf, stayOver, undo, unanswered,
     orderCancelled: (orderId) => games().releaseOrder(orderId, now()),
     waitsHandOver: (orderId) => games().waitsHandOver(orderId),
   };

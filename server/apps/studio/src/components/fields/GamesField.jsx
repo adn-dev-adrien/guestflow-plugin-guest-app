@@ -69,7 +69,7 @@ function NumberInput({
 const Refusal = ({ message }) => (message ? <Typography variant="caption" color="error" sx={{ display: 'block' }}>{message}</Typography> : null);
 
 const Thumb = ({ media, size = 48 }) => (
-  <Box sx={{ width: size, height: size, flexShrink: 0, borderRadius: 2, overflow: 'hidden', bgcolor: 'action.hover' }}>
+  <Box sx={{ width: size, height: size, flexShrink: 0, borderRadius: '8px', overflow: 'hidden', bgcolor: 'action.hover' }}>
     {media ? <Box component="img" src={thumbOf(media)} alt="" sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : null}
   </Box>
 );

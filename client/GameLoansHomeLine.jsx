@@ -14,6 +14,7 @@ import {
 } from '../sdk';
 import guestAppApi from './guestAppApi';
 import GamePhoto from './GamePhoto';
+import { GAMES_MOVED } from './gamesMoved';
 
 const POLL_MS = 30 * 1000;
 const touch = { minHeight: 44 };
@@ -38,7 +39,9 @@ function useGameLoans() {
   useEffect(() => {
     reload();
     const timer = setInterval(() => { if (!document.hidden) reload(); }, POLL_MS);
-    return () => { clearInterval(timer); seq.current += 1; };
+    // The departure SAS answers over this page: its loans move here at once.
+    window.addEventListener(GAMES_MOVED, reload);
+    return () => { clearInterval(timer); window.removeEventListener(GAMES_MOVED, reload); seq.current += 1; };
   }, [reload]);
   return { view, error, reload, put };
 }

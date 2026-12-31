@@ -69,7 +69,7 @@ export function GamesView({ data, onShow }) {
                   <span className={`gtag ${game.state}`}>{game.stateLabel}</span>
                 </Photo>
                 <b>{game.name}</b>
-                <small>{[game.agesLabel, game.playersLabel, game.durationLabel].filter(Boolean).join(' · ')}</small>
+                <small>{[game.agesLabel, game.playersLabel, game.durationLabel?.replaceAll(' ', '\u00a0')].filter(Boolean).join(' · ')}</small>
               </button>
             ))}
           </div>

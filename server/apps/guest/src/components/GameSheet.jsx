@@ -110,6 +110,7 @@ export default function GameSheet({
           {collect}
         </>
       ) : null}
+      {game.state === 'reserved' ? collect : null}
       {canOrder && game.borrowable && game.playable && !game.url && game.priceLabel && !game.ordered ? <p>{t('games.playAfter')}</p> : null}
       {game.cancellable ? <button type="button" className="btn ghost block" disabled={off} aria-busy={busy} onClick={() => run(() => api.cancelGameLoan(game.loanId))}>{t('games.cancel')}</button> : null}
       {game.state === 'reserved' && !game.cancellable ? <p>{t('games.changeMind')}</p> : null}
