@@ -1,1 +1,0 @@
-- Le Studio s’ouvre depuis le menu de GuestFlow : « Studio de l’appli », sous « Commandes clients ».
