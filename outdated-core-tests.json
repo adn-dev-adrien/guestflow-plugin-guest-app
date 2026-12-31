@@ -1,0 +1,12 @@
+[
+  {
+    "file": "server/src/tests/plugin-schema-folds.unit.test.js",
+    "test": "guest-app: the production database boots with release_floor_v4_32_0, then only the migrations added after the floor (rule 10)",
+    "reason": "GuestFlow 5.1.0 counts the migrations it lists by name; the usage report adds guest_app_views_v1, a new table that changes no existing one."
+  },
+  {
+    "file": "server/src/tests/plugin-schema-folds.unit.test.js",
+    "test": "guest-app: the migrations left are the kept ones and the guard, none a pruned name (rule 3)",
+    "reason": "Same list: guest_app_views_v1 is not in the one GuestFlow 5.1.0 holds."
+  }
+]
