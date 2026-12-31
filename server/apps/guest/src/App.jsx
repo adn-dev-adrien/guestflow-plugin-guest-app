@@ -34,7 +34,7 @@ import { FailedScreen, UnavailableScreen, UnknownCodeScreen } from './pages/Gate
 
 import ChunkBoundary from './components/ChunkBoundary';
 import {
-  bedPlanPageChunk, estatePageChunk, heatingRoomPageChunk, partyPageChunk, placesPageChunk,
+  bedPlanPageChunk, estatePageChunk, gamesPageChunk, heatingRoomPageChunk, partyPageChunk, placesPageChunk,
 } from './chunks';
 
 /** Rule 11bis — a screen of a module the lodging does not show is not reachable: home instead. */
@@ -100,6 +100,7 @@ function Screens() {
       <Route path="/activites" element={<Guard module="soliomap"><SoliomapPage /></Guard>} />
       <Route path="/pratique" element={<Guard module="places"><LazyRoute chunk={placesPageChunk} title="places.title" /></Guard>} />
       <Route path="/domaine" element={<Guard module="estate"><LazyRoute chunk={estatePageChunk} title="estate.title" /></Guard>} />
+      <Route path="/ludotheque" element={<Guard module="games"><LazyRoute chunk={gamesPageChunk} title="games.title" /></Guard>} />
       <Route path="/recharge" element={<Guard module="evCharging"><EvChargingPage /></Guard>} />
       <Route path="/domotique" element={<Guard module="home"><HomeAutomationPage /></Guard>} />
       <Route path="/domotique/:roomId" element={<Guard module="home"><LazyRoute chunk={heatingRoomPageChunk} title="heating.title" back="/domotique" /></Guard>} />

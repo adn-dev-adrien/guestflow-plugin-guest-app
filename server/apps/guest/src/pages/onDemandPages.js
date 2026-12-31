@@ -3,3 +3,4 @@
 export const bedPlan = () => import('./BedPlanPage');
 export const heatingRoom = () => import('./HeatingRoomPage');
 export const party = () => import('./PartyPage');
+export const games = () => import('./GamesPage');

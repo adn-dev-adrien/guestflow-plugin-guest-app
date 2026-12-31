@@ -20,5 +20,7 @@ export function useLoad(read, deps = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => { run(); }, [run]);
-  return { ...state, reload: run };
+  // A write that answers with the fresh read replaces the data; a read still in flight is dropped.
+  const set = useCallback((data) => { seq.current += 1; setState({ data, error: null, loading: false }); }, []);
+  return { ...state, reload: run, set };
 }

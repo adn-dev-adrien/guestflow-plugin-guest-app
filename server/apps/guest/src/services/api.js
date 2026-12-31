@@ -179,6 +179,11 @@ export const api = {
   requestEvCharge: () => request('POST', '/ev-charging/request', { body: {} }),
   // specs/guest-app/guest-app-estate-map.md §4.3 — the cards of « Le domaine », cached by the service worker.
   estate: () => request('GET', '/estate'),
+  // specs/guest-app/guest-app-game-library.md §4.3 — « Ludothèque »: the shelf is cached by the service worker, the writes are not.
+  games: () => request('GET', '/games'),
+  reserveGame: (id) => request('POST', `/games/${encodeURIComponent(id)}/reserve`, { body: {} }),
+  orderGame: (id, payment, { key } = {}) => request('POST', `/games/${encodeURIComponent(id)}/order`, { body: { payment }, ...(key ? { headers: { 'Idempotency-Key': key } } : {}) }),
+  cancelGameLoan: (loanId) => request('POST', `/games/loans/${encodeURIComponent(loanId)}/cancel`, { body: {} }),
   switchLight: (lightId, on) => request('POST', `/home/lights/${encodeURIComponent(lightId)}`, { body: { on } }),
   // specs/guest-app/guest-app-heating-control.md §4.3 — a bedroom's heating: `{ on }` or `{ setpoint }`.
   switchHeating: (roomId, body) => request('POST', `/home/heating/${encodeURIComponent(roomId)}`, { body }),
