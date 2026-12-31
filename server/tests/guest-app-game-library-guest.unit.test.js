@@ -1,4 +1,4 @@
-// specs/guest-app/guest-app-game-library.md rules 6-14, 18, 36 — what a guest sees, reserves and cancels.
+// specs/guest-app/guest-app-game-library.md rules 2, 6-14, 18, 36 — what a guest sees, reserves and cancels.
 const fx = require('./gameFixtures');
 
 const test = require('node:test');
@@ -14,6 +14,30 @@ test('rule 11: the release is 20:00 in Paris the day after, in summer and in win
   assert.equal(releaseAt('2099-01-01T09:00:00Z').toISOString(), '2099-01-02T19:00:00.000Z');
   // 00:30 in Paris already belongs to the next day.
   assert.equal(releaseAt('2099-07-01T22:30:00Z').toISOString(), '2099-07-03T18:00:00.000Z');
+});
+
+test('rule 2: copies make a game borrowable and an address playable, whatever its type; one with both does both', async () => {
+  reset();
+  const url = 'https://jeu.exemple.fr';
+  const facts = [{ copies: 1, url: null }, { copies: 0, url }, { copies: 1, url }];
+  const games = ['board', 'outdoor', 'digital', 'escape'].flatMap((kind) => facts.map((f) => addGame({ kind, name: `${kind} ${f.copies} ${Boolean(f.url)}`, ...f })));
+  const ctx = await open();
+  try {
+    const shown = new Map((await library(ctx)).games.map((g) => [g.id, g]));
+    games.forEach((game, i) => {
+      const { copies, url: address } = facts[i % facts.length];
+      const seen = shown.get(game.id);
+      assert.deepEqual([seen.borrowable, seen.playable, seen.url, seen.action], [copies > 0, Boolean(address), address, copies > 0 ? 'reserve' : 'none'], seen.name);
+    });
+    const both = games[games.length - 1];
+    const done = await reserve(ctx, both.id);
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    const after = done.body.data.games.find((g) => g.id === both.id);
+    assert.deepEqual([after.state, after.playable, after.url], ['reserved', true, url]);
+    assert.notEqual((await reserve(ctx, games[1].id)).status, 200, 'nothing to borrow');
+  } finally {
+    await ctx.close();
+  }
 });
 
 test('rules 7, 9, 12, 18: a resident reserves a free game, sees it, is told of once, and cancels it', async () => {
