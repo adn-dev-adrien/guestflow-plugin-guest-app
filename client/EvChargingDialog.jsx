@@ -4,15 +4,18 @@
  *
  * One radio list, « Votre véhicule » then the stays in residence; « À partir de quand ? » only when the payer changes while a plug-in session
  * can be taken back. Every figure and sentence is the server's (`GET /api/guest-app/ev-charging`, `PUT …/payer`).
+ * specs/guest-app/guest-app-ev-charge-request.md rules 15, 19: the question of a resumed charge with its answers (`POST …/answer`), and the charges' list.
  *
  * Props: open, onClose,
- *        reservationId (the fiche's stay, preselected when it may pay),
+ *        reservationId (the fiche's stay, preselected when it may pay; the list is then its own),
+ *        preselectId (a stay preselected without limiting the list: the one that asked),
+ *        ask (opened on the question « pour qui ? »),
  *        heldReason (why nothing may be changed now, e.g. an unsaved fiche),
  *        onChanged (called after a successful change).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Box, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, Typography,
+  Alert, Box, Button, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, Typography,
 } from '@mui/material';
 import { ErrorAlert, FormDialog, LoadingState, useToast } from '../sdk';
 import guestAppApi from './guestAppApi';
@@ -38,6 +41,23 @@ function Choice({ value, label, caption }) {
   );
 }
 
+/** Rule 19 — the charges, newest first, as the server words them. */
+export function EvRunList({ runs }) {
+  if (!runs || !runs.length) return null;
+  return (
+    <Box component="section" aria-label="Recharges">
+      <Typography variant="subtitle2">Recharges</Typography>
+      <Stack component="ul" spacing={0.5} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+        {runs.map((run) => (
+          <Typography component="li" key={run.id} variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere', ...figures }}>
+            {`${run.label} · ${run.who}`}
+          </Typography>
+        ))}
+      </Stack>
+    </Box>
+  );
+}
+
 /** The rows of the list: nobody, then the stays that may pay. A silent house keeps only nobody and the current payer (rule 7). */
 function choicesOf(view) {
   const { payer } = view;
@@ -56,9 +76,9 @@ function choicesOf(view) {
 }
 
 export default function EvChargingDialog({
-  open, onClose, reservationId, heldReason, onChanged,
+  open, onClose, reservationId, preselectId = reservationId, ask = false, heldReason, onChanged,
 }) {
-  const { view, error, reload } = useEvCharging();
+  const { view, error, reload } = useEvCharging(reservationId);
   const { showSuccess } = useToast();
   const [picked, setPicked] = useState(null);
   const [from, setFrom] = useState('');
@@ -66,12 +86,13 @@ export default function EvChargingDialog({
   const [refusal, setRefusal] = useState(null);
   const [notice, setNotice] = useState(null);
   const [flagged, setFlagged] = useState(null);
+  const [elsewhere, setElsewhere] = useState(false);
 
   const payer = view && view.payer;
   const current = payer ? String(payer.reservationId) : OWNER_KEY;
   const usable = Boolean(view && view.configured);
   const choices = usable ? choicesOf(view) : [];
-  const preset = choices.some((c) => c.key === String(reservationId)) ? String(reservationId) : current;
+  const preset = choices.some((c) => c.key === String(preselectId)) ? String(preselectId) : current;
   const choice = picked ?? preset;
   const selected = choices.find((c) => c.key === choice);
   const changed = Boolean(selected) && selected.key !== current;
@@ -104,16 +125,16 @@ export default function EvChargingDialog({
   let submitLabel = 'Enregistrer';
   if (changed) submitLabel = selected.target === null ? 'Arrêter la facturation' : `Facturer à ${selected.name}`;
 
-  const submit = async () => {
+  const send = async (change, done) => {
     setBusy(true);
     setRefusal(null);
     try {
-      const out = await guestAppApi.setEvPayer(selected.target, { fromSession: asksWhen && from === 'plug', expectedPayerId: payer ? payer.reservationId : null });
+      const out = await change();
       if (onChanged) onChanged();
       if (out && out.flag) {
         setFlagged({ message: out.message, notes: out.notes || [] });
       } else {
-        showSuccess((out && out.message) || (selected.target === null ? 'Facturation arrêtée' : `La recharge est facturée à ${selected.name}`));
+        showSuccess((out && out.message) || done);
         onClose();
       }
     } catch (err) {
@@ -123,6 +144,29 @@ export default function EvChargingDialog({
       setBusy(false);
     }
   };
+
+  const submit = () => send(
+    () => guestAppApi.setEvPayer(selected.target, { fromSession: asksWhen && from === 'plug', expectedPayerId: payer ? payer.reservationId : null }),
+    selected && selected.target === null ? 'Facturation arrêtée' : `La recharge est facturée à ${selected && selected.name}`,
+  );
+
+  const question = ask && !elsewhere && view && view.question && payer ? view.question : null;
+  if (question) {
+    const answer = (keep) => send(() => guestAppApi.answerEvQuestion(keep, question.askedAt), keep ? `La recharge est facturée à ${payer.guestName}` : 'Facturation arrêtée');
+    const answerSx = { minHeight: 52, justifyContent: 'flex-start', textAlign: 'left', overflowWrap: 'anywhere' };
+    return (
+      <FormDialog open={open} onClose={busy ? undefined : onClose} title="Prise VE" maxWidth="xs" hideSubmit cancelLabel="Fermer">
+        <Stack spacing={1.5}>
+          <Typography sx={figures}>{question.label}</Typography>
+          {heldReason && <Alert severity="info">{heldReason}</Alert>}
+          {refusal && <Alert severity="error">{refusal}</Alert>}
+          <Button variant="outlined" sx={answerSx} disabled={busy || Boolean(heldReason)} onClick={() => answer(true)}>{`${payer.guestName} · ${payer.lodgingName}`}</Button>
+          <Button variant="outlined" sx={answerSx} disabled={busy || Boolean(heldReason)} onClick={() => answer(false)}>{view.ownerLabel}</Button>
+          <Button sx={answerSx} disabled={busy} onClick={() => { setElsewhere(true); setRefusal(null); }}>Un autre séjour</Button>
+        </Stack>
+      </FormDialog>
+    );
+  }
 
   let body;
   if (!view) body = error ? <ErrorAlert message="Impossible de lire la prise VE." onRetry={reload} /> : <LoadingState variant="skeleton" rows={3} />;
@@ -157,6 +201,7 @@ export default function EvChargingDialog({
             </RadioGroup>
           </FormControl>
         )}
+        <EvRunList runs={view.runs} />
       </Stack>
     );
   }

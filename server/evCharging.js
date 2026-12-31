@@ -6,11 +6,20 @@
  * the stays in residence, the stay sale, the clock. The socket is read through the house's readings only; nothing here switches it.
  */
 
-const { emailAmount } = require('../sdk').coreModule('emailMoney');
+const sdk = require('../sdk');
 const { number, power, parisTime } = require('./homeView');
+const { dayLabel, timeLabel } = require('./orderLabels');
+const { addDays } = require('./currentStay');
+const { onSite, wallClock } = require('./serviceHours');
+const { questionSession } = require('./evQuestion');
+
+const { emailAmount } = sdk.coreModule('emailMoney');
+const { computeWindow, wallClockToDate } = sdk.coreModule('stayWindow');
 
 const MINUTE = 60 * 1000;
 const HOUSE_SILENT_MS = 5 * MINUTE;
+// specs/guest-app/guest-app-ev-charge-request.md rule 6 — the button comes back after a request left unanswered this long.
+const ASK_AGAIN_MS = 30 * MINUTE;
 const OWNER = 'Votre véhicule';
 const ALIASES = Object.freeze({ energy: 'energy', energyForward: 'energy_forward', power: 'power', vehicle: 'vehicle' });
 // Rule 13a — a socket that only meters: charging from this power on (Sowel's own threshold for a metered charger).
@@ -22,7 +31,12 @@ const MIN_PRICE = 0.01;
 const WORDS = Object.freeze({
   fr: {
     perKwh: (price) => `${price} le kWh`,
-    activate: 'Pour recharger votre véhicule, demandez-nous d’activer la prise.',
+    ask: 'Demander une recharge',
+    asked: (at) => `L’équipe est prévenue · ${at}`,
+    early: 'La demande de recharge s’ouvre après votre accueil.',
+    today: '',
+    tomorrow: 'demain ',
+    later: (when, time) => `Demande possible ${when}à partir de ${time}`,
     since: (at) => `depuis ${at}`,
     readAt: (at) => `Relevé à ${at}`,
     lastReadAt: (at) => `Dernier relevé à ${at}`,
@@ -36,7 +50,12 @@ const WORDS = Object.freeze({
   },
   en: {
     perKwh: (price) => `${price} per kWh`,
-    activate: 'To charge your vehicle, ask us to switch the socket on.',
+    ask: 'Ask for a charge',
+    asked: (at) => `The team has been told · ${at}`,
+    early: 'You can ask for a charge once we have welcomed you.',
+    today: '',
+    tomorrow: 'tomorrow ',
+    later: (when, time) => `You can ask ${when}from ${time}`,
     since: (at) => `since ${at}`,
     readAt: (at) => `Reading at ${at}`,
     lastReadAt: (at) => `Last reading at ${at}`,
@@ -100,7 +119,7 @@ function lockedSettingRefusal({
 const HAND_ENTRY = 'ligne à saisir à la main';
 
 function createEvCharging({
-  charges, homeData, config, residents, stayLabel, sellLine, now = () => new Date(), lineStates = () => null, addHistory = () => {},
+  charges, homeData, config, residents, stayLabel, sellLine, stayOf, sasMarks, scheduleOf, now = () => new Date(), lineStates = () => null, addHistory = () => {},
 }) {
   const T = (lang) => WORDS[lang] || WORDS.fr;
   const eur = (cents, lang) => emailAmount(cents / 100, lang);
@@ -268,6 +287,7 @@ function createEvCharging({
     const state = socket();
     const session = charges.session();
     const current = charges.current();
+    const since = session || questionSession(current);
     const target = reservationId === null || reservationId === undefined ? null : Number(reservationId);
     if ((current ? current.reservationId : null) === target) return { ok: true, billed: false, unchanged: true };
     // Rule 6a — the operator answered about the payer on their screen: another device moved it since, nothing is done.
@@ -280,12 +300,12 @@ function createEvCharging({
         return fail(409, 'EV_STAY_NOT_IN_RESIDENCE', 'Ce séjour n’est pas en cours : la prise ne peut pas lui être facturée.');
       }
     }
-    if (fromSession && !(session && current && session.startIndex !== null)) return fail(409, 'EV_NO_SESSION', 'Aucune recharge en cours à reprendre.');
+    if (fromSession && !(since && current && since.startIndex !== null)) return fail(409, 'EV_NO_SESSION', 'Aucune recharge en cours à reprendre.');
     if (target !== null && (state.silent || (!fromSession && !state.energy))) return fail(409, 'EV_HOUSE_SILENT', 'La maison ne répond pas : impossible de relever le compteur.');
 
     let at = null;
     if (fromSession) {
-      at = { index: Math.max(session.startIndex, current.startIndex), readAt: takeBackFrom(session, current) };
+      at = { index: Math.max(since.startIndex, current.startIndex), readAt: takeBackFrom(since, current) };
     } else if (state && state.energy) {
       at = { index: state.energy.index, readAt: state.energy.readAt };
     }
@@ -296,7 +316,23 @@ function createEvCharging({
           index: at ? at.index : null, readAt: at ? at.readAt : null, endedBy: by, stale: Boolean(state && state.silent && !fromSession),
         });
       }
+      // specs/guest-app/guest-app-ev-charge-request.md rule 20 — the rows follow the payer.
+      if (fromSession) {
+        charges.moveRuns({ since: at.readAt, index: at.index, reservationId: target });
+      } else {
+        const run = charges.openRun();
+        const index = run && (at ? at.index : run.endIndex);
+        if (run && energyKwh(run.startIndex, index) === 0) {
+          charges.giveRun(run.id, target);
+        } else if (run) {
+          charges.endRun(run.id, now().toISOString(), index);
+          charges.startRun({
+            reservationId: target, chargerId: run.chargerId, startedAt: now().toISOString(), startIndex: index,
+          });
+        }
+      }
       if (target !== null) {
+        charges.answerRequests(target, now().toISOString());
         charges.open({
           reservationId: target,
           chargerId: state.chargerId,
@@ -314,6 +350,107 @@ function createEvCharging({
         }
       }
       return { ...outcome, message: changeMessage(target, current, outcome) };
+    });
+  }
+
+  /** specs/guest-app/guest-app-ev-charge-request.md rules 15-16 — the operator's answer to « pour qui ? », judged on the question they saw. Needs no reading of the socket. */
+  function answerQuestion({ keep, askedAt, by = null }) {
+    const current = charges.current();
+    if (!current || current.askedAt !== askedAt) return fail(409, 'EV_PAYER_CHANGED', 'La question a changé entre-temps : choisir à nouveau.');
+    if (keep) {
+      charges.clearQuestion(current.id);
+      return { ok: true, billed: false };
+    }
+    const index = current.askedIndex;
+    return charges.atomic(() => {
+      const outcome = closeCharge(current, { index, readAt: current.askedAt, endedBy: by });
+      charges.moveRuns({ since: current.askedAt, index, reservationId: null });
+      return { ...outcome, message: outcome.summary };
+    });
+  }
+
+  /** Rules 2-2a — may this stay ask at `at`: `closed` (the price alone), `early` (before the arrival SAS), `away` (with the next moment, if any) or `open`. */
+  function requestWindow(stay, at) {
+    const marks = sasMarks(stay.id);
+    const window = computeWindow(stay);
+    if (!marks || !window || marks.departureSasDoneAt || at >= window.checkOut) return { state: 'closed' };
+    if (!marks.arrivalSasDoneAt) return { state: 'early' };
+    const clock = wallClock(at);
+    const here = onSite(clock, scheduleOf(stay.propertyId, clock.date), stay.endDate);
+    if (here.open) return { state: 'open' };
+    const hhmm = here.next && `${String(Math.floor(here.next.minutes / 60)).padStart(2, '0')}:${String(here.next.minutes % 60).padStart(2, '0')}`;
+    const before = here.next && wallClockToDate(here.next.date, hhmm) < window.checkOut;
+    return { state: 'away', next: before ? { date: here.next.date, time: hhmm, today: clock.date } : null };
+  }
+
+  /** Rules 1-6 — what the « Recharge » page offers a stay that is not the payer: `{ state, label }`, or null for the price alone. */
+  function requestView(stay, lang) {
+    const w = T(lang);
+    const at = now();
+    const window = requestWindow(stay, at);
+    if (window.state === 'closed') return null;
+    const last = charges.latestRequest(stay.id);
+    if (last && !last.answeredAt && at - Date.parse(last.requestedAt) < ASK_AGAIN_MS) {
+      return { state: 'sent', label: w.asked(atLabel(last.requestedAt, lang)), sentAt: last.requestedAt };
+    }
+    if (window.state === 'open') return { state: 'open', label: w.ask };
+    if (window.state === 'early') return { state: 'early', label: w.early };
+    if (!window.next) return null;
+    const { date, time, today } = window.next;
+    let when = `${dayLabel(date, lang)} `;
+    if (date === today) when = w.today;
+    else if (date === addDays(today, 1)) when = w.tomorrow;
+    return { state: 'away', label: w.later(when, timeLabel(time, lang)) };
+  }
+
+  /** Rules 5, 8, 10-11 — the guest's tap. `push` is set only for a new request: a second tap answers the first one. */
+  function request(stay, lang = 'fr') {
+    const closedRefusal = fail(409, 'EV_REQUEST_CLOSED', 'evRequestClosed');
+    const current = charges.current();
+    if (!config()) return closedRefusal;
+    const at = now().toISOString();
+    if (stay.demo) {
+      return {
+        ok: true, demo: true, sentAt: at, sentLabel: T(lang).asked(atLabel(at, lang)),
+      };
+    }
+    if (current && current.reservationId === Number(stay.id)) return closedRefusal;
+    const view = requestView(stay, lang);
+    if (view && view.state === 'sent') return { ok: true, sentAt: view.sentAt, sentLabel: view.label };
+    if (!view || view.state !== 'open') return closedRefusal;
+    charges.addRequest(stay.id, at);
+    const who = stayLabel(stay.id);
+    return {
+      ok: true,
+      sentAt: at,
+      sentLabel: T(lang).asked(atLabel(at, lang)),
+      push: { title: `Recharge demandée — ${who.lodgingName}`, body: `${who.guestName} · ${atLabel(at, 'fr')}`, url: `/?prise-ve=1&sejour=${stay.id}` },
+    };
+  }
+
+  /** Rule 9 — the requests the home's line says: unanswered, of a live stay whose window (rule 2) has not closed. */
+  function pendingRequests() {
+    const at = now();
+    return charges.pendingRequests().flatMap(({ reservationId, requestedAt }) => {
+      const stay = stayOf(reservationId);
+      if (!stay || stay.kind !== 'reservation' || requestWindow(stay, at).state === 'closed') return [];
+      const who = stayLabel(reservationId);
+      return [{ reservationId, label: `Demandée par ${who.guestName} · ${who.lodgingName} · ${atLabel(requestedAt, 'fr')}` }];
+    });
+  }
+
+  /** Rule 19 — the rows of the charges, as the dialog and the departure SAS list them. */
+  function runsView(reservationId = null) {
+    const day = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short' });
+    return charges.runs(reservationId).map((run) => {
+      const hours = run.endedAt
+        ? `${atLabel(run.startedAt, 'fr')} – ${atLabel(run.endedAt, 'fr')} · ${kwhLabel(energyKwh(run.startIndex, run.endIndex) || 0, 'fr')}`
+        : `depuis ${atLabel(run.startedAt, 'fr')}`;
+      return {
+        id: run.id,
+        label: `${day.format(new Date(run.startedAt))} · ${hours}`,
+        who: run.reservationId === null ? OWNER : stayLabel(run.reservationId)?.guestName || 'Séjour supprimé',
+      };
     });
   }
 
@@ -362,14 +499,23 @@ function createEvCharging({
   function payerOf(reservationId) {
     const current = charges.current();
     if (!current || current.reservationId !== Number(reservationId)) return null;
-    return payerView(socket());
+    const view = payerView(socket());
+    return view && { ...view, runs: runsView(current.reservationId) };
   }
 
-  /** `GET /api/guest-app/ev-charging` — rules 4, 7, 13c. `session` is `evSessions.view()`. */
-  function operatorView(session = null) {
+  /** `GET /api/guest-app/ev-charging` — rules 4, 7, 13c. `session` is `evSessions.view()`; `reservationId` limits the charges' rows to a stay. */
+  function operatorView(session = null, reservationId = null) {
     const state = socket();
-    const base = { configured: Boolean(state), ownerLabel: OWNER };
-    if (!state) return { ...base, candidates: [], payer: null, session: null, refusal: null };
+    const current = charges.current();
+    const base = {
+      configured: Boolean(state),
+      ownerLabel: OWNER,
+      requests: pendingRequests(),
+      question: current && current.askedAt ? { askedAt: current.askedAt, label: `Nouvelle recharge à ${atLabel(current.askedAt, 'fr')} : pour qui ?` } : null,
+      runs: runsView(reservationId),
+    };
+    // The question outlives the socket: it names its payer.
+    if (!state) return { ...base, candidates: [], payer: base.question ? payerView(null) : null, session: null, refusal: null };
     const payer = payerView(state);
     const silentAt = state.lastPollAt ? atLabel(state.lastPollAt, 'fr') : null;
     return {
@@ -400,11 +546,20 @@ function createEvCharging({
     const view = {
       pricePerKwh: cfg.priceCents / 100,
       priceLabel: w.perKwh(eur(cfg.priceCents, lang)),
-      activateText: w.activate,
+      request: null,
       active: null,
       past: [],
     };
-    if (stay.demo || !stay.id) return view;
+    if (stay.demo || !stay.id) {
+      if (stay.demo) view.request = { state: 'open', label: w.ask };
+      return view;
+    }
+    const current = charges.current();
+    const paying = Boolean(current) && current.reservationId === Number(stay.id);
+    if (!paying) {
+      const asked = requestView(stay, lang);
+      view.request = asked && { state: asked.state, label: asked.label };
+    }
     // The state of each charge is its own line's: due, paid or offered; a line deleted from the fiche is no longer listed. Unreadable → due.
     const states = lineStates(stay.id);
     view.past = charges.billedFor(stay.id).flatMap((c) => {
@@ -420,8 +575,7 @@ function createEvCharging({
         state,
       }];
     });
-    const current = charges.current();
-    if (!current || current.reservationId !== Number(stay.id) || !state) return view;
+    if (!paying || !state) return view;
     const index = state.energy ? state.energy.index : current.startIndex;
     const f = figures(current, index);
     view.active = {
@@ -458,7 +612,7 @@ function createEvCharging({
   }
 
   return {
-    socket, candidates, setPayer, release, payerOf, operatorView, guestView, homeCard, selection, current: () => charges.current(), stateLabel,
+    socket, candidates, setPayer, answerQuestion, request, release, payerOf, operatorView, guestView, homeCard, selection, current: () => charges.current(), stateLabel,
   };
 }
 

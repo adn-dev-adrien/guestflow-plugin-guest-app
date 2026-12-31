@@ -1,6 +1,6 @@
 // A garage socket on an in-memory database: the house's readings, the stays in residence and the stay sale are doubles the tests move by hand.
 const Database = require('better-sqlite3');
-const { EV_TABLES_SQL } = require('../migrations');
+const { EV_TABLES_SQL, evRequestUp } = require('../migrations');
 const createEvChargesModel = require('../models/evChargesModel');
 const { createEvCharging } = require('../evCharging');
 const { createEvSessions } = require('../evSessions');
@@ -14,6 +14,7 @@ const STAYS = Object.freeze({
 function build({ price = 0.35, stays = [1, 2] } = {}) {
   const db = new Database(':memory:');
   db.exec(EV_TABLES_SQL);
+  evRequestUp(db);
   db.exec('CREATE TABLE read_reservation_custom_options (id INTEGER PRIMARY KEY AUTOINCREMENT, reservationId INTEGER, lineId INTEGER, description TEXT, fulfilmentRef TEXT)');
   const house = {
     clock: new Date('2026-12-26T18:42:00.000Z'), // date-literal-ok: the injected clock, nothing compares it with today
@@ -33,6 +34,9 @@ function build({ price = 0.35, stays = [1, 2] } = {}) {
     pushes: [],
     lineStates: null,
     history: [],
+    records: {},
+    marks: {},
+    schedule: { unconstrained: true, weekly: {}, exceptions: [], closures: [], absences: [] },
   };
   const iso = () => house.clock.toISOString();
   const homeData = () => ({
@@ -65,6 +69,9 @@ function build({ price = 0.35, stays = [1, 2] } = {}) {
     stayLabel,
     sellLine,
     now: () => house.clock,
+    stayOf: (id) => house.records[id] || null,
+    sasMarks: (id) => house.marks[id] || null,
+    scheduleOf: () => house.schedule,
     lineStates: () => house.lineStates,
     addHistory: (reservationId, entry) => house.history.push({ reservationId, ...entry }),
   });

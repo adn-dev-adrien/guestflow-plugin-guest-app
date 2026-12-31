@@ -11,7 +11,7 @@ test('rule 15 — nothing billed to the stay: the price and « demandez-nous »,
   const view = evCharging.guestView(stay, 'fr');
   assert.equal(view.pricePerKwh, 0.35);
   assert.equal(view.priceLabel, '0,35 € le kWh');
-  assert.equal(view.activateText, 'Pour recharger votre véhicule, demandez-nous d’activer la prise.');
+  assert.equal(view.request, null);
   assert.equal(view.active, null);
   assert.deepEqual(view.past, []);
 });

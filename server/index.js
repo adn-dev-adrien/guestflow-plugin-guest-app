@@ -314,11 +314,12 @@ function buildGuestApi({
   };
   const evCharging = once(() => createEvCharging({
     charges: evCharges(), homeData, config: evConfig, residents: evResidents, stayLabel: evStayLabel, sellLine: evSellLine, now, lineStates, addHistory,
+    stayOf: (id) => stays().byId(id), sasMarks: (id) => stays().sasMarks(id), scheduleOf: (propertyId, from) => serviceHours().scheduleFor(propertyId, { from }),
   }));
   const evSessions = once(() => createEvSessions({
     charges: evCharges(), socket: () => evCharging().socket(), stayLabel: evStayLabel, push: (payload) => push().sendToPref(EV_PUSH_CHANNEL, payload), now,
   }));
-  const evCharge = buildEvChargingController({ evCharging, evSessions });
+  const evCharge = buildEvChargingController({ evCharging, evSessions, push: (payload) => push().sendToPref(EV_PUSH_CHANNEL, payload) });
 
   const demoPricing = buildDemoPricing({ db, sale });
   // Demo mode rule 26 — without the bookings plugin no « Mon bain » session can exist, real or fictitious: the demo lists no bath space and a demo on one falls back to a lodging.
@@ -717,6 +718,7 @@ function register(ctx) {
     // specs/guest-app/guest-app-ev-charging.md rule 4 — the « Prise VE » line of the home is the reception's too: who the garage socket bills.
     { method: 'GET', re: /^\/guest-app\/ev-charging$/ },
     { method: 'PUT', re: /^\/guest-app\/ev-charging\/payer$/ },
+    { method: 'POST', re: /^\/guest-app\/ev-charging\/answer$/ },
   ]);
   // Rule 9bis (a) — the SAS « Portail » step becomes « Mon séjour » while this stay has a link to show; rule 71 — the
   // « Commandes Mon séjour » step lists the orders taken before the arrival, when there are some.

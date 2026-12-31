@@ -623,6 +623,7 @@ test('rule 15: every write route of the guest API is accounted for — a new one
       'PUT /beds', // simulated: judged like a real validation, nothing written (guest-app-bed-plan-demo.unit.test.js)
       'PUT /beds/overflow', // a demo stay has no linked reservation: not offered, nothing written
       'POST /beds/overflow/suggest', // read-only, and a demo stay has no linked reservation: not offered
+      'POST /ev-charging/request', // demo stay: answered `demo: true`, nothing stored nor pushed (guest-ev-charge-request.unit.test.js)
       'POST /baby-bed', // a demo stay counts no baby: OFFER_CLOSED, nothing written (guest-app-baby-bed-book.unit.test.js)
       'POST /home/heating/:roomId', // simulated for a demo stay session (rule 23)
       'POST /home/lights/:lightId', // simulated for a demo session (rule 13)

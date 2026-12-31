@@ -317,6 +317,35 @@ const EV_TABLES_SQL = `
   );
 `;
 
+// specs/guest-app/guest-app-ev-charge-request.md §5 — the guest's requests, one row per charge, and the open question of a charge (all NULL on existing rows).
+const EV_REQUEST_SQL = `
+  CREATE TABLE IF NOT EXISTS guest_ev_requests (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservationId INTEGER NOT NULL,
+    requestedAt   TEXT NOT NULL,
+    answeredAt    TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_guest_ev_requests_stay ON guest_ev_requests(reservationId);
+  CREATE TABLE IF NOT EXISTS guest_ev_runs (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservationId INTEGER,
+    chargerId     TEXT NOT NULL,
+    startedAt     TEXT NOT NULL,
+    startIndex    REAL NOT NULL,
+    endedAt       TEXT,
+    endIndex      REAL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_guest_ev_runs_open ON guest_ev_runs((1)) WHERE endedAt IS NULL;
+`;
+
+function evRequestUp(db) {
+  db.exec(EV_REQUEST_SQL);
+  const columns = db.prepare('PRAGMA table_info(guest_ev_charges)').all().map((c) => c.name);
+  [['firstSessionAt', 'TEXT'], ['askedAt', 'TEXT'], ['askedIndex', 'REAL']].forEach(([name, type]) => {
+    if (!columns.includes(name)) db.exec(`ALTER TABLE guest_ev_charges ADD COLUMN ${name} ${type}`);
+  });
+}
+
 // specs/guest-app/guest-app-usage.md §5.
 const VIEWS_SQL = `
   CREATE TABLE IF NOT EXISTS guest_app_views (
@@ -339,7 +368,7 @@ const TABLES = Object.freeze([
   'guest_sessions', 'guest_stay_links', 'guest_booklet_pages', 'guest_booklet_placements', 'guest_booklet_blocks',
   'guest_booklet_versions', 'guest_media', 'guest_orders', 'guest_home_blocks', 'guest_app_places', 'guest_demo_links',
   'guest_arrival_times', 'guest_bath_shifts', 'guest_arrival_saves', 'guest_session_links', 'guest_app_bath_spaces', 'guest_app_subject_values',
-  'guest_arrival_signals', 'guest_bed_assignments', 'guest_overflow_links', 'guest_ev_charges', 'guest_ev_session', 'guest_estate_cards',
+  'guest_arrival_signals', 'guest_bed_assignments', 'guest_overflow_links', 'guest_ev_charges', 'guest_ev_session', 'guest_ev_requests', 'guest_ev_runs', 'guest_estate_cards',
   'guest_app_views',
 ]);
 
@@ -445,6 +474,9 @@ const MIGRATIONS = Object.freeze([
   { name: 'guest_ev_charging_v1', up: (db) => db.exec(EV_TABLES_SQL) },
   { name: 'guest_estate_map_v1', up: estateMapUp },
   { name: 'guest_app_views_v1', up: (db) => db.exec(VIEWS_SQL) },
+  { name: 'guest_ev_charge_request_v1', up: evRequestUp },
 ]);
 
-module.exports = { MIGRATIONS, TABLES, EV_TABLES_SQL };
+module.exports = {
+  MIGRATIONS, TABLES, EV_TABLES_SQL, evRequestUp,
+};

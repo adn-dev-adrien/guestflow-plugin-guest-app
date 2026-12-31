@@ -481,6 +481,8 @@
  "order.partySent": "Voyageurs ajoutés",
  "orders.abandonParty": "Abandonner cet ajout",
  "ev.title": "Recharge",
+  "ev.ask.title": "Demander une recharge ?",
+  "ev.ask.text": "L’équipe est prévenue et vient vous voir.",
  "ev.past": "Recharges terminées",
  "ev.paid": "Réglé",
  "ev.due": "À régler",

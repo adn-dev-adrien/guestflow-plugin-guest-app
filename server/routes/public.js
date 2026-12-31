@@ -123,6 +123,8 @@ function buildPublicRouter({
   router.get('/home/commands/:id', limiters.read, ...homeRoute.slice(1), limiters.homeStatus, home.command);
   // specs/guest-app/guest-app-ev-charging.md rules 14-16 — the « Recharge » page, a stay session only.
   router.get('/ev-charging', limiters.read, guestSession.requireSession, requireModule('evCharging', controller.shownKeysOf), guestSession.requireStayGuest, evCharge.readGuest);
+  // specs/guest-app/guest-app-ev-charge-request.md rules 1-11 — « Demander une recharge ».
+  router.post('/ev-charging/request', limiters.read, guestSession.requireSession, requireModule('evCharging', controller.shownKeysOf), guestSession.requireStayGuest, limiters.arrivalTime, evCharge.request);
   return router;
 }
 
