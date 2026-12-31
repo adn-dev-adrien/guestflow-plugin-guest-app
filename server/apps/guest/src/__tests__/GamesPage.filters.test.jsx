@@ -31,7 +31,7 @@ describe('filterGames', () => {
   it('players fit between the two bounds, 6 standing for six and more', () => {
     expect(ids(games, { players: 1 })).toEqual([2]);
     expect(ids(games, { players: 4 })).toEqual([1, 2, 4]);
-    expect(ids(games, { players: 6 })).toEqual([2, 4]);
+    expect(ids(games, { players: 6 })).toEqual([2, 3, 4]);
   });
 
   it('« to borrow » leaves escape games out; the filters combine', () => {
