@@ -3,7 +3,7 @@
  * lines of the fiche and the staff's push. Pure.
  */
 
-const { bedsOf, lastOpenDay, roomsOf: planRooms } = require('./bedPlan');
+const { bedsOf, lastOpenDay, planHash, roomsOf: planRooms } = require('./bedPlan');
 const { dayLabel: shortDay } = require('./orderLabels');
 
 const PUSH_CHANNEL = 'guest-party';
@@ -87,7 +87,7 @@ const notice = (lang = 'fr') => (lang === 'en' ? 'Saved: the beds will be made t
 
 /**
  * Rule 26 — the staff's push of a validated plan, laid out like « Achat boutique » (French, like every push): the guest, the lodging and its dates, who sleeps where, the message.
- * Null when nothing the staff reads moved since `before` (the assignment stored until then, or null).
+ * Null when nothing the staff reads moved since `before` (the assignment stored until then, or null); one made on another plan always moved.
  */
 function pushOf({ stay, lodging, plan, before, after }) {
   const told = ({ beds, cots, message }) => [
@@ -95,7 +95,7 @@ function pushOf({ stay, lodging, plan, before, after }) {
     message && `Message : « ${message} »`,
   ].filter(Boolean).join('\n');
   const text = told(after);
-  if (before && told(before) === text) return null;
+  if (before && before.planHash === planHash(plan) && told(before) === text) return null;
   const name = [stay.clientFirstName, stay.clientLastName].filter(Boolean).join(' ');
   return {
     title: ['Couchages', name].filter(Boolean).join(' — '),

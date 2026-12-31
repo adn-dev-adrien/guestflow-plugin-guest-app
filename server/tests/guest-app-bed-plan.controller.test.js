@@ -112,6 +112,12 @@ test('rule 26: a plan new or changed rings the staff in the layout of « Achat b
   await putBeds(ctx, { beds: { m1: 2, v1: 2, v2: 1, r1: 2, r2: 1 }, cots: {}, message: 'Mamie se lève tôt' });
   await flush();
   assert.equal(ctx.pushes.length, 3, 'the beds moved, the message did not');
+  const retyped = structuredClone(PLAN);
+  retyped.floors[0].rooms[0].beds[0].type = 'bunk';
+  require('../models/lodgingsModel')(db).save(ctx.propertyId, { bedPlan: retyped });
+  await putBeds(ctx, { beds: { m1: 2, v1: 2, v2: 1, r1: 2, r2: 1 }, cots: {}, message: 'Mamie se lève tôt' });
+  await flush();
+  assert.equal(ctx.pushes.length, 4, 'the same places on a bed the Studio retyped');
 }));
 
 test('rule 27: open until 23:59 (Paris) of the day three days before the arrival, then BEDS_FROZEN and a read-only page', async () => {
