@@ -13,7 +13,7 @@ const {
 
 const GROUP_TITLES = Object.freeze({ places: 'Lieux', settings: 'Réglages' });
 const OUT_OF_APP = 'Hors application';
-const MEDIA_TYPES = new Set(['media', 'shopItems', 'bookletPages', 'estateMap']);
+const MEDIA_TYPES = new Set(['media', 'shopItems', 'bookletPages', 'estateMap', 'games']);
 
 // §4.1 — the booklet's tables scope a place by a number: a lodging is its property id, a bath is `-resourceId`; the engine derives it from `(type, id)`.
 const SCOPE_SIGN = Object.freeze({ lodging: 1, bath: -1 });
@@ -313,6 +313,8 @@ function createStudioEngine(deps) {
     const tpl = screenTemplate(subject, key);
     if (!tpl.preview) return { model: null };
     const frame = makeEnv(subject, instance, { req, draft: requireDraft(values || {}), lang });
+    // A library being typed still previews: the model leaves out what it cannot read, instead of refusing the whole draft.
+    if (tpl.preview === 'games') return { model: previews.games(frame, lang) };
     const errors = validate(frame, tpl);
     if (Object.keys(errors).length) throw invalid(errors);
     const effective = deepMerge(frame.stored, storePatch(frame, tpl));

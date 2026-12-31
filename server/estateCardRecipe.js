@@ -6,23 +6,15 @@
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
-const {
-  Zip, ZipPassThrough, strFromU8, strToU8, unzipSync,
-} = require('fflate');
+const { strToU8 } = require('fflate');
 const { validateCard } = require('./estateCards');
-const media = require('./media');
+const {
+  ENTRIES, MAX_RECIPE_BYTES, TOO_HEAVY, openArchive: openZip, stage, writeZip,
+} = require('./recipeArchive');
 
 const FORMAT = 'estate-map-card';
 const VERSION = 1;
-// Room for two videos at their 100 MB ceiling; the archive is held once in memory and its entries are extracted one at a time.
-const MAX_RECIPE_BYTES = 200 * 1024 * 1024;
-const TOO_HEAVY = 'Archive trop lourde : 200 Mo au plus.';
 const MAX_JSON_BYTES = 200 * 1024;
-const ENTRIES = Object.freeze({
-  image: { name: /^images\/[A-Za-z0-9._-]{1,80}\.(jpg|jpeg|png|webp)$/, max: media.MAX_UPLOAD_BYTES, heavy: 'Photo trop volumineuse (10 Mo au plus).' },
-  video: { name: /^videos\/[A-Za-z0-9._-]{1,80}\.(mp4|mov)$/, max: media.MAX_VIDEO_BYTES, heavy: 'Vidéo trop volumineuse (100 Mo au plus).' },
-});
 
 const CARD_KEYS = new Set(['title', 'teaser', 'cover', 'position', 'view', 'fromArrival', 'blocks']);
 
@@ -41,33 +33,15 @@ function mapMedia(type, data, fn) {
   return data;
 }
 
-/** The archive's content: its declared entries and a one-at-a-time reader, or the sentence that says why it is not a recipe. */
+/** The archive's content, or the sentence that says why it is not a card's recipe. */
 function openArchive(buffer) {
-  const sizes = new Map();
-  let declared = 0;
-  let read;
-  try {
-    // Only the recipe's own names are considered, their declared sizes read before anything is extracted.
-    unzipSync(buffer, {
-      filter: (file) => {
-        if (file.name === 'card.json' || ENTRIES.image.name.test(file.name) || ENTRIES.video.name.test(file.name)) {
-          sizes.set(file.name, file.originalSize);
-          declared += file.originalSize;
-        }
-        return false;
-      },
-    });
-    if (declared > MAX_RECIPE_BYTES) return { error: TOO_HEAVY };
-    read = (name) => unzipSync(buffer, { filter: (file) => file.name === name })[name];
-    if (!sizes.has('card.json') || sizes.get('card.json') > MAX_JSON_BYTES) return { error: 'Cette archive ne contient pas de card.json lisible.' };
-    const recipe = JSON.parse(strFromU8(read('card.json')));
-    if (!isObject(recipe) || recipe.format !== FORMAT || recipe.version !== VERSION || !isObject(recipe.card)) {
-      return { error: `card.json n’est pas une recette de fiche (format « ${FORMAT} », version ${VERSION}).` };
-    }
-    return { card: recipe.card, sizes, read };
-  } catch {
-    return { error: 'Ce fichier n’est pas une recette : une archive .zip avec un card.json valide est attendue.' };
+  const opened = openZip(buffer, { jsonName: 'card.json', maxJsonBytes: MAX_JSON_BYTES, kinds: ['image', 'video'] });
+  if (opened.error) return opened;
+  const { json: recipe, sizes, read } = opened;
+  if (!isObject(recipe) || recipe.format !== FORMAT || recipe.version !== VERSION || !isObject(recipe.card)) {
+    return { error: `card.json n’est pas une recette de fiche (format « ${FORMAT} », version ${VERSION}).` };
   }
+  return { card: recipe.card, sizes, read };
 }
 
 function createEstateCardRecipe({
@@ -103,54 +77,15 @@ function createEstateCardRecipe({
     return { input, refs, errors };
   }
 
-  /** An entry's bytes; a damaged one is refused like an unreadable file. */
-  const bytesOf = (read, file) => {
-    try {
-      return read(file);
-    } catch {
-      throw new media.MediaError('Fichier abîmé dans l’archive.');
-    }
-  };
-
-  /** Writes each referenced file under the uploads, judged like a Studio upload. */
-  async function stage(refs, read) {
-    const staged = [];
-    const errors = [];
-    for (const { file, kind } of refs) {
-      try {
-        if (kind === 'video') {
-          const temp = path.join(media.uploadFolder(uploadsDir()), `tmp-${crypto.randomBytes(12).toString('hex')}.upload`);
-          try {
-            fs.writeFileSync(temp, bytesOf(read, file));
-            staged.push({ kind, ...media.storeVideo(temp, uploadsDir()) });
-          } finally {
-            fs.rmSync(temp, { force: true });
-          }
-        } else {
-          staged.push({ kind, ...await media.storeImage(Buffer.from(bytesOf(read, file)), uploadsDir()) }); // eslint-disable-line no-await-in-loop
-        }
-      } catch (error) {
-        if (!(error instanceof media.MediaError)) {
-          staged.filter(Boolean).forEach((s) => media.removeFiles(uploadsDir(), s.path));
-          throw error;
-        }
-        staged.push(null);
-        errors.push({ field: file, message: `${file} : ${error.message}` });
-      }
-    }
-    return { staged, errors };
-  }
-
   /** `buffer` → `{ ok: true, card }` (a draft) or `{ ok: false, errors }`; nothing is kept unless every field passes. */
   async function importArchive(buffer) {
-    const opened = buffer.length > MAX_RECIPE_BYTES ? { error: TOO_HEAVY } : openArchive(buffer);
+    const opened = openArchive(buffer);
     if (opened.error) return { ok: false, errors: [{ field: 'archive', message: opened.error }] };
     const { input, refs, errors } = inputFrom(opened.card, opened.sizes);
     const checked = validateCard(input, { estate: estate() });
     const refused = [...errors, ...(checked.errors || [])];
     if (refused.length) return { ok: false, errors: refused };
-    const { staged, errors: unreadable } = await stage(refs, opened.read);
-    const discard = () => staged.filter(Boolean).forEach((s) => media.removeFiles(uploadsDir(), s.path));
+    const { staged, errors: unreadable, discard } = await stage(refs, opened.read, uploadsDir());
     if (unreadable.length) {
       discard();
       return { ok: false, errors: unreadable };
@@ -215,30 +150,6 @@ function createEstateCardRecipe({
   }
 
   return { exportCard, importArchive };
-}
-
-/** The archive written to `sink` entry by entry, stored (photos and videos are already compressed). */
-async function writeZip(files, sink) {
-  const zip = new Zip((error, chunk, final) => {
-    if (error) throw error;
-    sink.write(chunk);
-    if (final) sink.end();
-  });
-  for (const { name, read } of files) {
-    if (sink.destroyed) return;
-    const entry = new ZipPassThrough(name);
-    zip.add(entry);
-    entry.push(read(), true);
-    // One file in memory at a time: the next waits until this one has left, or the reader has.
-    if (sink.writableNeedDrain) {
-      await new Promise((resolve) => { // eslint-disable-line no-await-in-loop
-        const done = () => { sink.off('drain', done); sink.off('close', done); resolve(); };
-        sink.on('drain', done);
-        sink.on('close', done);
-      });
-    }
-  }
-  zip.end();
 }
 
 module.exports = {

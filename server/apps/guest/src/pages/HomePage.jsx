@@ -121,6 +121,7 @@ export default function HomePage() {
     home: () => navigate('/domotique'),
     evCharging: () => navigate('/recharge'),
     estate: () => navigate('/domaine'),
+    games: () => navigate('/ludotheque'),
   };
   const tiles = (me.tiles || []).filter((tile) => !(tile.key === 'gate' && gateState === 'outside'));
 

@@ -140,3 +140,18 @@ describe('PreviewApp — the estate card (guest-app-estate-map rule 23)', () => 
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 });
+
+describe('PreviewApp — « Ludothèque » (guest-app-game-library rule 25)', () => {
+  it('draws the guest\'s shelf on the draft, its price logo included', () => {
+    render(<PreviewApp />);
+    send({
+      kind: 'games', tabs: [], pickupPlace: 'Au bâtiment d’accueil', canOrder: true, closedLabel: null, limitLabel: null, cardAvailable: true, mine: [],
+      games: [{
+        id: -1, name: 'Mölkky', html: '', photos: [], kind: 'outdoor', minAge: 6, maxAge: null, agesLabel: 'Dès 6 ans', minPlayers: 2, maxPlayers: 12, playersLabel: '2 à 12 joueurs', durationLabel: '30 min',
+        borrowable: true, playable: false, url: null, priceLabel: '4,00 €', badgeLabel: '4 €', ordered: false, state: 'available', stateLabel: 'Disponible', noteLabel: null, loanId: null, cancellable: false, action: 'order',
+      }],
+    });
+    expect(screen.getByText('Mölkky')).toBeInTheDocument();
+    expect(screen.getByText('4 €')).toBeInTheDocument();
+  });
+});

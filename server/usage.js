@@ -19,6 +19,7 @@ const SCREENS = Object.freeze({
   places: { label: 'Pratique', content: true },
   estate: { label: 'Le domaine', content: true },
   evCharging: { label: 'Recharge VE' },
+  games: { label: 'Ludothèque' },
   homeAutomation: { label: 'Domotique' },
   gate: { label: 'Portail' },
   wifi: { label: 'Wifi' },

@@ -20,8 +20,12 @@ const READY_MS = 60 * 60 * 1000;
 const ARRIVAL_KIND = 'arrivalTime';
 // specs/guest-app/guest-app-party-and-beds.md rule 7 — the travellers a card payment adds ride on an order of one `{ kind: 'party' }` line: it sold no article either.
 const PARTY_KIND = 'party';
+// specs/guest-app/guest-app-game-library.md rule 35 — a paid game is an order of one `{ kind: 'game' }` line: it prepares, delivers and stocks no article.
+const GAME_KIND = 'game';
+const NOT_GAME = (column = 'linesJson') => `${column} NOT LIKE '%"kind":"${GAME_KIND}"%'`;
 const NOT_ARRIVAL = (column = 'linesJson') => `(${column} NOT LIKE '%"kind":"${ARRIVAL_KIND}"%' AND ${column} NOT LIKE '%"kind":"${PARTY_KIND}"%')`;
 const isPartyOrder = (order) => Boolean(order) && Array.isArray(order.lines) && order.lines.some((line) => line && line.kind === PARTY_KIND);
+const isGameOrder = (order) => Boolean(order) && Array.isArray(order.lines) && order.lines.some((line) => line && line.kind === GAME_KIND);
 const isArrivalOrder = (order) => Boolean(order) && Array.isArray(order.lines) && order.lines.some((line) => line && line.kind === ARRIVAL_KIND);
 
 // Rule 35 — an order awaiting its card payment stands for nothing: only the orders on the fiche count.
@@ -45,7 +49,7 @@ function createOrdersModel(db) {
     return db.prepare(`SELECT linesJson FROM guest_orders WHERE reservationId = ? AND status IN (${statuses.map(() => '?').join(', ')})`)
       .all(Number(reservationId), ...statuses)
       .flatMap((row) => parseLines(row.linesJson))
-      .filter((line) => !(line && [ARRIVAL_KIND, PARTY_KIND].includes(line.kind)));
+      .filter((line) => !(line && [ARRIVAL_KIND, PARTY_KIND, GAME_KIND].includes(line.kind)));
   }
 
   const findById = (id) => toOrder(db.prepare('SELECT * FROM guest_orders WHERE id = ?').get(Number(id)));
@@ -252,6 +256,8 @@ function createOrdersModel(db) {
       // An extension of a session (rule 19) sold no article to prepare: the staff read it on the fiche and in their push.
       where.push(`o.linesJson NOT LIKE '%"kind":"extension"%'`);
       if (!all) {
+        // A paid game is still to do only while its box waits to be handed over.
+        where.push(`(${NOT_GAME('o.linesJson')} OR o.status = 'paid_conflict' OR EXISTS (SELECT 1 FROM guest_game_loans l WHERE l.orderId = o.id AND l.status = 'reserved'))`);
         where.push(`o.status IN (${TO_PREPARE.map(() => '?').join(', ')})`);
         params.push(...TO_PREPARE);
         // Rule 72 — an order of a cancelled, superseded or deleted stay is no longer prepared.
@@ -292,7 +298,7 @@ function createOrdersModel(db) {
     pushedSince(fromIso) {
       return db.prepare(`
         SELECT * FROM (SELECT o.*, CASE WHEN o.status = 'paid_conflict' THEN o.closedAt ELSE o.confirmedAt END AS pushedAt FROM guest_orders o
-         WHERE o.status NOT IN ('awaiting_payment', 'expired', 'abandoned', 'cancelled') AND (${NOT_ARRIVAL('o.linesJson')} OR o.status = 'paid_conflict'))
+         WHERE o.status NOT IN ('awaiting_payment', 'expired', 'abandoned', 'cancelled') AND ((${NOT_ARRIVAL('o.linesJson')} AND ${NOT_GAME('o.linesJson')}) OR o.status = 'paid_conflict'))
          WHERE pushedAt >= ? ORDER BY pushedAt DESC, id DESC LIMIT 100
       `).all(fromIso).map(toOrder);
     },
@@ -355,3 +361,4 @@ module.exports = createOrdersModel;
 module.exports.ARRIVAL_KIND = ARRIVAL_KIND;
 module.exports.isArrivalOrder = isArrivalOrder;
 module.exports.isPartyOrder = isPartyOrder;
+module.exports.isGameOrder = isGameOrder;

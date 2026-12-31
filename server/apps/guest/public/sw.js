@@ -7,7 +7,8 @@
  *   cache-first (a name is a content). The hashed files of earlier releases stay in the shell cache until VERSION
  *   changes — accepted (about 0.5-1 MB per release seen).
  * - The booklet and what a session reads to show it (`/me`, `/lodging`, `/booklet…`), and the « Pratique » places
- *   (`/places`, specs/guest-app/guest-app-local-amenities.md rule 9) and the « Le domaine » cards (`/estate`) are read from the network first and from the cache without it; the photos (`/uploads/…`) stale-while-revalidate: the
+ *   (`/places`, specs/guest-app/guest-app-local-amenities.md rule 9) the « Le domaine » cards (`/estate`) and the
+ *   games library (`/games`) are read from the network first and from the cache without it; the photos (`/uploads/…`) stale-while-revalidate: the
  *   booklet stays readable offline.
  * - Never cached: the shop, the slots, the quote, the orders, the gate, the sessions — they always need the
  *   network and the app says so (« Connexion nécessaire »).
@@ -18,7 +19,7 @@ const VERSION = 'mon-sejour-v1';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 const NEVER = /^\/public\/v1\/guest\/(shop|orders|gate|sessions)(\/|$|\?)/;
-const BOOKLET = /^\/public\/v1\/guest\/(me|lodging|booklet|places|estate)(\/|$|\?)/;
+const BOOKLET = /^\/public\/v1\/guest\/(me|lodging|booklet|places|estate|games)(\/|$|\?)/;
 const MAX_UPLOADS = 200;
 
 self.addEventListener('install', (event) => {

@@ -1060,3 +1060,39 @@ div.slot.own{cursor:default}
 .beforeafter .tag.after{right:10px}
 .bimg video{display:block;width:100%;border-radius:12px;background:#000}
 @media (prefers-reduced-motion:reduce){.est-sheet,.est-sheet.show,.est-nav,.est-wait,.est-wait.show{transition:none}}
+
+/* specs/guest-app/guest-app-game-library.md §6 — « Ludothèque »: the filters, the photo shelf, a game's sheet. */
+.gfilters .lab{flex:none;align-self:center;font-size:13px;font-weight:600;color:var(--ink-soft)}
+.gfilters .chip,.gmine .chip{min-height:44px;min-width:44px;justify-content:center}
+.gfilters .chip::after,.gmine .chip::after{content:none}
+.gcount{margin:6px 0 0;font:400 18px/1.2 var(--display);color:var(--sapin)}
+.shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+.app.wide .shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
+.app.desk .shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gcard{border:0;background:none;padding:0;text-align:left;color:var(--ink);display:grid;gap:4px;align-content:start;min-width:0;overflow-wrap:anywhere;transition:transform .14s var(--ease-out)}
+.gcard:active{transform:scale(.98)}
+.gcard .ph{display:block;aspect-ratio:1;border-radius:4px;margin-bottom:3px}
+.gcard b{font:400 17px/1.2 var(--display);color:var(--sapin)}
+.gcard small{font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+/* Solid ground under the words: their contrast never depends on the photo. */
+.gprice{position:absolute;z-index:1;top:8px;left:8px;min-width:26px;height:26px;padding:0 7px;display:grid;place-items:center;border-radius:3px;background:var(--action);color:var(--on-action);font:700 14px/1 var(--body);font-variant-numeric:tabular-nums;box-shadow:0 1px 3px rgba(20,24,18,.35)}
+.gtag{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:700;padding:4px 8px;border-radius:2px;background:var(--card);color:var(--ink)}
+.gtag.taken{background:var(--warn-soft);color:var(--warn)}
+.gtag.reserved,.gtag.yours{background:var(--ok-soft);color:var(--ok)}
+.gmine{display:grid;gap:8px;margin-bottom:6px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px 14px}
+.gmine h2{font-size:17px;margin:0}
+.gmine div{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14px}
+.gmine span{display:grid;min-width:0;overflow-wrap:anywhere}
+.gmine small{font-size:13px;color:var(--ink-soft)}
+.gphotos{position:relative;min-width:0}
+.gcar{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:4px}
+.sheet .gcar .ph{flex:0 0 100%;height:auto;aspect-ratio:4/3;border:0;border-radius:0;padding:0;scroll-snap-align:start}
+.gphotos .gn{position:absolute;right:10px;bottom:10px;background:rgba(20,24,18,.72);color:#fff;font-size:12px;padding:3px 8px;border-radius:999px;pointer-events:none}
+.sheet h3{overflow-wrap:anywhere}
+.gfacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;border-block:1px solid var(--line);padding:10px 0}
+.gfacts dt{font-size:13px;color:var(--ink-soft)}
+.gfacts dd{margin:0;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.gfacts div{display:flex;flex-direction:column-reverse;justify-content:flex-end;min-width:0}
+.gprow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}
+.gprow b{font-size:20px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.gcard{transition:none}.gcard:active{transform:none}}

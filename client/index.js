@@ -4,6 +4,7 @@ import RoomServiceOutlinedIcon from '@mui/icons-material/RoomServiceOutlined';
 import EvStationOutlinedIcon from '@mui/icons-material/EvStationOutlined';
 import PhoneIphoneOutlinedIcon from '@mui/icons-material/PhoneIphoneOutlined';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
+import CasinoOutlinedIcon from '@mui/icons-material/CasinoOutlined';
 import { countOrderTasks } from './planningOrderTasks';
 
 const itemFields = (key) => ({
@@ -112,7 +113,9 @@ export default {
       { path: '/studio-appli', label: 'Studio de l’appli', Icon: PhoneIphoneOutlinedIcon, after: '/planning' },
     ],
     // specs/guest-app/guest-app-ev-charging.md rule 4 — who the garage socket bills, a line of the home (admin and « Accueil »).
-    'dashboard.status': [{ key: 'ev-charge', order: 10, Component: lazy(() => import('./EvChargingHomeLine')) }],
+    'dashboard.status': [{ key: 'ev-charge', order: 10, Component: lazy(() => import('./EvChargingHomeLine')) },
+      // specs/guest-app/guest-app-game-library.md rule 15 — the games to hand over and those the guests hold.
+      { key: 'game-loans', order: 11, Component: lazy(() => import('./GameLoansHomeLine')) }],
     // specs/guest-app/guest-app-ev-charging.md rule 12 — the departure SAS stops and bills the garage socket before anything else.
     'sas.departure.steps': [{
       key: 'ev-charge',
@@ -122,6 +125,13 @@ export default {
       // The step stays on once the charge is stopped (`value.done`), so « Suivant » goes on to the other pages instead of jumping to the recap.
       isShown: (data, value) => Boolean((data && data.evCharge) || (value && value.done)),
       Component: lazy(() => import('./SasEvChargeStep')),
+    }, {
+      // specs/guest-app/guest-app-game-library.md rules 22-24 — the games the stay holds, asked back before the recap.
+      key: 'games',
+      title: 'Jeux à rendre',
+      Icon: CasinoOutlinedIcon,
+      isShown: (data) => Boolean(data && data.games && data.games.length),
+      Component: lazy(() => import('./SasGamesStep')),
     }],
     // Rule 43 — the « Commande client » cards on the planning day of their delivery time.
     'planning.days': [{

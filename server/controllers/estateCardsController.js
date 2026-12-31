@@ -9,15 +9,12 @@
 
 const fs = require('fs');
 const crypto = require('crypto');
-const multer = require('multer');
 const {
   DEFAULT_VIEW, MAX_KM, checkPosition, guestPayload, onlineRefusals, openCard, validateCard,
 } = require('../estateCards');
-const {
-  MAX_RECIPE_BYTES, TOO_HEAVY, createEstateCardRecipe, writeZip,
-} = require('../estateCardRecipe');
+const { createEstateCardRecipe, writeZip } = require('../estateCardRecipe');
+const { receiveArchive } = require('../recipeArchive');
 const { mediaIdsOf, videoIdsOf } = require('../bookletBlocks');
-const { uploadFolder } = require('../media');
 const { estateOf } = require('../places');
 const { languageOf } = require('../language');
 const sdk = require('../../sdk');
@@ -169,20 +166,7 @@ function buildEstateCardsController({
     return res.json(openCard({ ...checked.card, id: 0 }, { lang: lang === 'en' ? 'en' : 'fr', mediaOf: media().viewer(), canFollow: () => true }));
   }
 
-  const archive = multer({
-    storage: multer.diskStorage({
-      destination: (req, file, cb) => cb(null, uploadFolder(uploadsDir())),
-      filename: (req, file, cb) => cb(null, `tmp-${crypto.randomBytes(12).toString('hex')}.upload`),
-    }),
-    limits: { fileSize: MAX_RECIPE_BYTES, files: 1, fields: 0 },
-  }).single('file');
-
-  function receiveRecipe(req, res, next) {
-    archive(req, res, (error) => {
-      if (!error) return next();
-      return res.status(422).json({ errors: [{ field: 'archive', message: error.code === 'LIMIT_FILE_SIZE' ? TOO_HEAVY : 'Une seule archive à la fois.' }] });
-    });
-  }
+  const receiveRecipe = receiveArchive(uploadsDir);
 
   async function importRecipe(req, res, next) {
     if (!req.file) return res.status(422).json({ errors: [{ field: 'archive', message: 'Une archive .zip est attendue.' }] });

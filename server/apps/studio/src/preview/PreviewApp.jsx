@@ -4,7 +4,7 @@
  * drift from what guests see. Nothing here fetches and nothing here is a sample: the stay or session on the card, the tiles, the tabs, the words are the model's.
  *
  * Models (`model.kind`): `home` (hero, the card — `StayCard` or `SessionCard` by `card.kind` — and the tiles), `page` (a booklet page), `shop` (the catalogue),
- * `smartHome` (the « Domotique » page: `data` is the server's payload, drawn by the guest page's own body), `bedPlan` (the guest's « Couchages » editor, every save inert), `estate` (a card of the estate map).
+ * `smartHome` (the « Domotique » page: `data` is the server's payload, drawn by the guest page's own body), `bedPlan` (the guest's « Couchages » editor, every save inert), `estate` (a card of the estate map), `games` (the « Ludothèque » shelf).
  *
  * Rule 23: the message carries the Studio build's id; a frame of another build reloads itself (once per id) before drawing.
  */
@@ -27,6 +27,7 @@ import ProductCard from '@guest/components/ProductCard';
 import { BlockList } from '@guest/components/BlockRenderer';
 import { SmartHomeBody } from '@guest/pages/HomeAutomationPage';
 import { BedPlanEditor } from '@guest/pages/BedPlanPage';
+import { GamesView } from '@guest/pages/GamesPage';
 import defaultHero from '@guest-public/img/hero-domaine.jpg';
 
 export const MESSAGE_SOURCE = 'guestflow-studio';
@@ -156,8 +157,17 @@ function Estate({ model }) {
   );
 }
 
+function Games({ model, t }) {
+  return (
+    <div className="scroll">
+      <AppBar title={t('games.title')} back={noop} />
+      <GamesView data={model} onShow={noop} />
+    </div>
+  );
+}
+
 const SCREENS = {
-  home: Home, page: Page, shop: Shop, smartHome: SmartHome, bedPlan: BedPlan, estate: Estate,
+  home: Home, page: Page, shop: Shop, smartHome: SmartHome, bedPlan: BedPlan, estate: Estate, games: Games,
 };
 
 export default function PreviewApp() {
