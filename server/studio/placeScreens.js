@@ -74,7 +74,6 @@ const prepareScreen = () => ({
   title: 'Avant l’arrivée',
   icon: 'clock',
   save: 'bar',
-  preview: 'home',
   sections: [{
     key: 'prepare-card',
     title: (frame) => `« Préparer votre séjour » à ${frame.name}`,

@@ -319,6 +319,8 @@ function buildSessionController({
       notices.length && 'notices', arrival && 'arrivalTime', toEstate && 'comeToEstate', prepare && 'prepareStay', bedsCard && 'bedsCard',
       babyBed && 'babyBedOffer', evCharge && 'evCharge', ...bath.filter((c) => c.state === 'toSchedule').map((c) => `bath:${c.resourceId}`),
     ].filter(Boolean);
+    // Before the await below: a read held up by Soliomap must not store an older list of cards over a newer one.
+    const cardOrder = cardOrderOf(req.guest, cards, at);
     const suggestion = await suggestionFor({ mode, stay, shown, at, lang });
     return publicHttp.ok(res, {
       ...base,
@@ -347,7 +349,7 @@ function buildSessionController({
       ...(bedsCard ? { bedsCard } : {}),
       ...(evCharge ? { evCharge } : {}),
       ...(prepare ? { prepareStay: prepare } : {}),
-      cardOrder: cardOrderOf(req.guest, cards, at),
+      cardOrder,
     });
   }
 

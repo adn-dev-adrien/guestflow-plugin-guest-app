@@ -60,3 +60,12 @@ test('rule 72: reservation.created never cancels', async () => {
   await handlers.get('reservation.created')[0]({ reservationId: stayId });
   assert.equal(statusOf(orderId).status, 'confirmed');
 });
+
+test('specs/guest-app/guest-app-prepare-stay.md rule 18: reservation.deleted takes the home cards of that stay, and of no other', async () => {
+  const [gone, kept] = [seedStay({ start: 5, end: 9 }), seedStay({ start: 15, end: 19 })];
+  const handlers = pluginHandlers();
+  const insert = db.prepare("INSERT INTO guest_home_cards (reservationId, cardKey, firstShownAt) VALUES (?, 'prepareStay', '2099-01-01T00:00:00.000Z')");
+  [gone, kept].forEach((id) => insert.run(id));
+  await handlers.get('reservation.deleted')[0]({ reservationId: gone });
+  assert.deepEqual(db.prepare('SELECT reservationId FROM guest_home_cards WHERE reservationId IN (?, ?)').all(gone, kept).map((r) => r.reservationId), [kept]);
+});
