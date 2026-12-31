@@ -11,10 +11,11 @@ import ErrorAlert from '@guestflow/components/ErrorAlert';
 import EmptyState from '@guestflow/components/EmptyState';
 import StudioShell from './components/StudioShell';
 import SubjectScreen from './components/SubjectScreen';
+import UsageScreen from './components/UsageScreen';
 import { DirtyGuardProvider, useGuardedNavigate } from './hooks/useDirtyGuard';
 import { useLoad } from './hooks/useLoad';
 import { api } from './services/api';
-import { firstPlace, screenPath, subjectsOf } from './utils/studioPaths';
+import { USAGE_PATH, firstPlace, screenPath, subjectsOf } from './utils/studioPaths';
 
 const NUMERIC = /^\d+$/;
 const SETTINGS_SCREENS = ['service', 'pratique', 'application', 'photos'];
@@ -67,6 +68,7 @@ function Routing({ groups, onInstanceChange }) {
             ? <Navigate to={screenPath(first.subject, first.instance.id, first.subject.screens[0].key)} replace />
             : <EmptyState title="Aucun lieu" message="Créer d’abord un logement dans GuestFlow." />}
         />
+        <Route path={USAGE_PATH} element={<UsageScreen />} />
         {SETTINGS_SCREENS.map((key) => <Route key={key} path={`/reglages/${key}`} element={<Navigate to={`/etablissement/${key}`} replace />} />)}
         <Route path="/reglages/mon-bain" element={<Navigate to={bath && firstBath ? screenPath(bath, firstBath.id, bath.screens[0].key) : '/'} replace />} />
         <Route path="/:slug/:screen" element={<ScreenRoute groups={groups} onInstanceChange={onInstanceChange} />} />

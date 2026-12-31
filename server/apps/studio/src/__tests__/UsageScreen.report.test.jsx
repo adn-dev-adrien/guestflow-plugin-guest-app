@@ -1,13 +1,18 @@
 // specs/guest-app/guest-app-usage.md rules 12-14 — the page renders what the server says: empty, error, the period, a row unfolded.
-import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
-import { vi } from 'vitest';
+import {
+  expect, test, vi,
+} from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import App from '../App';
+import { api } from '../services/api';
+import { GROUPS, renderStudio } from './studioFixtures';
 
-import UsagePage from '../UsagePage';
-import guestAppApi from '../guestAppApi';
+vi.mock('../services/api', () => ({ api: { subjects: vi.fn(), usage: vi.fn() } }));
 
-vi.mock('../guestAppApi', () => ({ default: { getUsage: vi.fn() } }));
+// The navigation column shows from 900 px; from `lg` the stays are a table.
+window.matchMedia = vi.fn((query) => ({
+  matches: query.includes('min-width:900px'), media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+}));
 
 const DATA = {
   since: 'Mesure depuis le 1 juillet 2099',
@@ -24,12 +29,14 @@ const DATA = {
     },
   ],
 };
-const open = () => render(<MemoryRouter><UsagePage /></MemoryRouter>);
-
-beforeEach(() => { vi.clearAllMocks(); });
+// Through the whole Studio: its address and its menu row are part of the rule.
+const open = (groups = GROUPS) => {
+  api.subjects.mockResolvedValue({ groups });
+  renderStudio(<App />, { route: '/utilisation' });
+};
 
 test('the report, then a row unfolded with its link to the fiche', async () => {
-  guestAppApi.getUsage.mockResolvedValue(DATA);
+  api.usage.mockResolvedValue(DATA);
   open();
   expect(await screen.findByText('1 sur 2')).toBeInTheDocument();
   expect(screen.getByText('Mesure depuis le 1 juillet 2099')).toBeInTheDocument();
@@ -37,22 +44,32 @@ test('the report, then a row unfolded with its link to the fiche', async () => {
   expect(screen.queryByText('Code du wifi')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Contenus ouverts par Marie Exemple' }));
   expect(screen.getByText('Code du wifi')).toBeInTheDocument();
-  expect(screen.getAllByRole('link', { name: 'Voir la fiche' })[0].getAttribute('href')).toMatch(/^\/reservations\/1/);
+  const fiche = screen.getAllByRole('link', { name: 'Voir la fiche' })[0];
+  expect(fiche).toHaveAttribute('href', '/reservations/1');
+  expect(fiche).toHaveAttribute('target', '_blank');
 });
 
 test('the period asks the server again', async () => {
-  guestAppApi.getUsage.mockResolvedValue(DATA);
+  api.usage.mockResolvedValue(DATA);
   open();
   await screen.findByText('1 sur 2');
-  expect(guestAppApi.getUsage).toHaveBeenLastCalledWith(1);
+  expect(api.usage).toHaveBeenLastCalledWith(1);
   fireEvent.click(screen.getByRole('button', { name: '12 mois' }));
-  expect(guestAppApi.getUsage).toHaveBeenLastCalledWith(12);
+  await waitFor(() => expect(api.usage).toHaveBeenLastCalledWith(12));
 });
 
 test('empty, then an error with « Réessayer »', async () => {
-  guestAppApi.getUsage.mockRejectedValueOnce(new Error('Panne')).mockResolvedValue({ ...DATA, summary: null });
+  api.usage.mockRejectedValueOnce(new Error('Panne')).mockResolvedValue({ ...DATA, summary: null });
   open();
   expect(await screen.findByText('Panne')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
   expect(await screen.findByText('Aucune visite sur cette période.')).toBeInTheDocument();
+});
+
+test('its menu row is under « Statistiques », marked as the current one, even with no place', async () => {
+  api.usage.mockResolvedValue(DATA);
+  open([]);
+  await screen.findByText('1 sur 2');
+  const row = within(screen.getByRole('list', { name: 'Statistiques' })).getByRole('button', { name: 'Utilisation de l’appli' });
+  expect(row).toHaveAttribute('aria-current', 'page');
 });

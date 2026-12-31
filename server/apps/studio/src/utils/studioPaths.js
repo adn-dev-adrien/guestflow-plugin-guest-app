@@ -3,6 +3,9 @@
  * (`/logement/2/modules`, `/bain/2/infos`, `/logement/2/livret/14`), `/:slug/:screen` for a singleton (`/etablissement/service`). Pure.
  */
 
+/** « Utilisation de l'appli » (specs/guest-app/guest-app-usage.md rule 13): a report over every place, of no subject. */
+export const USAGE_PATH = '/utilisation';
+
 export const subjectsOf = (groups) => groups.flatMap((g) => g.subjects.map((s) => ({ ...s, group: g.key })));
 
 /** `/logement/2/livret/14` → `{ subject, id: '2', screen: 'livret', sub: '14' }`; null when the first segment names no subject. */

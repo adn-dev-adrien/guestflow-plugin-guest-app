@@ -1,20 +1,25 @@
 /**
- * UsagePage — « Utilisation de l'appli » (specs/guest-app/guest-app-usage.md rule 13): over whole months, how many stays opened the guest
+ * UsageScreen — « Utilisation de l'appli » (specs/guest-app/guest-app-usage.md rule 13): over whole months, how many stays opened the guest
  * app, the screens and contents they saw, and each stay with what it opened. Every figure and label comes from `GET /api/guest-app/usage`;
- * the page only renders. Admin only (`index.js`).
+ * the screen only renders. It belongs to no place: its address is `/utilisation`, admin only like the rest of the Studio.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Box, Button, Card, CardContent, Collapse, Stack, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import { Link as RouterLink } from 'react-router';
-import {
-  EmptyState, ErrorAlert, LoadingState, PageActionBar, Panel, StatusBadge, TableCard, withFrom,
-} from '../sdk';
-import guestAppApi from './guestAppApi';
+import EmptyState from '@guestflow/components/EmptyState';
+import ErrorAlert from '@guestflow/components/ErrorAlert';
+import LoadingState from '@guestflow/components/LoadingState';
+import PageActionBar from '@guestflow/components/PageActionBar';
+import Panel from '@guestflow/components/Panel';
+import StatusBadge from '@guestflow/components/StatusBadge';
+import TableCard from '@guestflow/components/TableCard';
+import StudioPage from './StudioPage';
+import { useLoad } from '../hooks/useLoad';
+import { api } from '../services/api';
 
 const PERIODS = [{ value: 1, label: 'Ce mois' }, { value: 3, label: '3 mois' }, { value: 12, label: '12 mois' }];
 const EMPTY = 'Aucune visite sur cette période.';
@@ -59,8 +64,9 @@ function Detail({ stay, screens = false }) {
   );
 }
 
+// The fiche is a page of GuestFlow, another app: a tab of its own keeps the report open.
 const ficheButton = (stay) => (
-  <Button component={RouterLink} to={withFrom(stay.fichePath, '/utilisation-app')} size="small" startIcon={<OpenInNewIcon fontSize="small" />} sx={{ minHeight: 44, whiteSpace: 'nowrap' }}>
+  <Button href={stay.fichePath} target="_blank" rel="noopener" size="small" startIcon={<OpenInNewIcon fontSize="small" />} sx={{ minHeight: 44, whiteSpace: 'nowrap' }}>
     Voir la fiche
   </Button>
 );
@@ -69,11 +75,12 @@ const visits = (stay) => (stay.opened ? stay.visitsLabel : <StatusBadge status="
 
 function Stays({ stays }) {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  // The studio's navigation takes 248 px from 900 px on: the seven columns only fit from `lg`.
+  const cards = useMediaQuery(theme.breakpoints.down('lg'));
   const [openKey, setOpenKey] = useState(null);
   const toggle = (key) => setOpenKey((current) => (current === key ? null : key));
 
-  if (isMobile) {
+  if (cards) {
     return (
       <Stack spacing={1.5}>
         {stays.map((stay) => (
@@ -185,36 +192,20 @@ function Report({ data }) {
   );
 }
 
-export default function UsagePage() {
+export default function UsageScreen() {
   const [months, setMonths] = useState(1);
-  const [state, setState] = useState({ data: null, error: null });
-
-  const load = useCallback(() => {
-    let current = true;
-    setState({ data: null, error: null });
-    guestAppApi.getUsage(months).then(
-      (data) => { if (current) setState({ data, error: null }); },
-      (error) => { if (current) setState({ data: null, error }); },
-    );
-    return () => { current = false; };
-  }, [months]);
-  useEffect(load, [load]);
-
-  const { data, error } = state;
+  const { data, error, loading, reload } = useLoad(() => api.usage(months), [months]);
   return (
-    <Box>
-      <PageActionBar title="Utilisation de l’appli" />
-      <Box sx={{ mt: 2 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2, alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
-          <ToggleButtonGroup exclusive value={months} onChange={(event, next) => { if (next) setMonths(next); }} aria-label="Période">
-            {PERIODS.map((p) => <ToggleButton key={p.value} value={p.value} sx={{ minHeight: 44, flex: { xs: 1, sm: 'none' } }}>{p.label}</ToggleButton>)}
-          </ToggleButtonGroup>
-          {data?.since ? <Typography variant="body2" sx={{ color: 'text.secondary' }}>{data.since}</Typography> : null}
-        </Stack>
-        {error ? <ErrorAlert message={error.message} onRetry={load} /> : null}
-        {!error && !data ? <LoadingState /> : null}
-        {data ? (data.summary ? <Report data={data} /> : <EmptyState message={EMPTY} />) : null}
-      </Box>
-    </Box>
+    <StudioPage bar={<PageActionBar title="Utilisation de l’appli" />}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
+        <ToggleButtonGroup exclusive value={months} onChange={(event, next) => { if (next) setMonths(next); }} aria-label="Période">
+          {PERIODS.map((p) => <ToggleButton key={p.value} value={p.value} sx={{ minHeight: 44, flex: { xs: 1, sm: 'none' } }}>{p.label}</ToggleButton>)}
+        </ToggleButtonGroup>
+        {!loading && data?.since ? <Typography variant="body2" sx={{ color: 'text.secondary' }}>{data.since}</Typography> : null}
+      </Stack>
+      {error ? <ErrorAlert message={error.message} onRetry={reload} /> : null}
+      {loading ? <LoadingState /> : null}
+      {!loading && !error && data ? (data.summary ? <Report data={data} /> : <EmptyState message={EMPTY} />) : null}
+    </StudioPage>
   );
 }
