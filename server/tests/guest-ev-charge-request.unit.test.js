@@ -140,6 +140,13 @@ test('rule 2a — a charge already billed is never touched', () => {
   assert.ok(ctx.evCharging.current());
 });
 
+test('rule 10 — asked while another guest is billed or the house is silent: still sent', () => {
+  const ctx = setUp();
+  ctx.evCharging.setPayer({ reservationId: 2 });
+  ctx.house.pollAt = null;
+  assert.ok(ctx.evCharging.request(STAY).push);
+});
+
 test('the route pushes a new request once, and refuses with 409 EV_REQUEST_CLOSED', async () => {
   const ctx = setUp();
   const pushes = [];
@@ -177,6 +184,10 @@ test('the real API: the stay session asks, the home’s line says who, the modul
     assert.equal((await openStay(ctx.call, db, stayId)).status, 200);
     const read = async () => (await ctx.call('GET', '/public/v1/guest/ev-charging')).body.data.request;
     assert.equal((await read()).state, 'open');
+    const allDay = db.prepare('INSERT INTO guest_app_service_hours (weekday, fromTime, toTime, propertyId) VALUES (?, ?, ?, ?)');
+    for (let day = 0; day < 7; day += 1) { allDay.run(day, '00:00', '24:00', null); allDay.run(day, '03:00', '03:01', 1); }
+    assert.equal((await read()).state, 'away', 'the lodging’s own hours win over the shared ones');
+    db.prepare('DELETE FROM guest_app_service_hours').run();
     assert.equal((await ctx.call('POST', '/public/v1/guest/ev-charging/request', {})).status, 200);
     assert.equal((await read()).state, 'sent');
     const staff = (await ctx.call('GET', '/api/guest-app/ev-charging', null, { cookie: null })).body;
@@ -187,4 +198,18 @@ test('the real API: the stay session asks, the home’s line says who, the modul
     enable(ctx.api, db, 1, { modules: [{ key: 'evCharging', on: false, order: 0 }] });
     assert.equal((await ctx.call('POST', '/public/v1/guest/ev-charging/request', {})).status, 404);
   } finally { await ctx.close(); }
+});
+
+test('the migration keeps a charge in progress as it is, and runs twice', () => {
+  const Database = require('better-sqlite3');
+  const { EV_TABLES_SQL, MIGRATIONS } = require('../migrations');
+  const db = new Database(':memory:');
+  db.exec(EV_TABLES_SQL);
+  db.prepare("INSERT INTO guest_ev_charges (reservationId, chargerId, priceCentsPerKwh, startedAt, startIndex) VALUES (1, 'ev1', 35, '2026-12-31T08:00:00Z', 100)").run();
+  const { up } = MIGRATIONS.find((m) => m.name === 'guest_ev_charge_request_v1');
+  up(db);
+  up(db);
+  const row = db.prepare('SELECT * FROM guest_ev_charges').get();
+  assert.deepEqual([row.startIndex, row.endedAt, row.firstSessionAt, row.askedAt, row.askedIndex], [100, null, null, null, null]);
+  db.close();
 });

@@ -175,6 +175,7 @@ test('rule 9bis (a): the reception, who runs the SAS, reads and regenerates the 
   };
   assert.equal(passes(['reception'], 'GET', '/guest-app/reservations/42/stay-link'), true);
   assert.equal(passes(['reception'], 'POST', '/guest-app/reservations/42/stay-link/regenerate'), true);
+  assert.equal(passes(['reception'], 'POST', '/guest-app/ev-charging/answer'), true, 'the reception answers « pour qui ? » (guest-app-ev-charge-request.md rule 15)');
   assert.equal(passes(['reception'], 'PUT', '/guest-app/reservations/42/stay-link'), false);
   assert.equal(passes(['reception'], 'GET', '/guest-app/lodgings/1'), false, 'nothing else of the plugin');
   assert.equal(passes(['accountant'], 'GET', '/guest-app/reservations/42/stay-link'), false);

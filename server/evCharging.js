@@ -11,6 +11,7 @@ const { number, power, parisTime } = require('./homeView');
 const { dayLabel, timeLabel } = require('./orderLabels');
 const { addDays } = require('./currentStay');
 const { onSite, wallClock } = require('./serviceHours');
+const { questionSession } = require('./evQuestion');
 
 const { emailAmount } = sdk.coreModule('emailMoney');
 const { computeWindow, wallClockToDate } = sdk.coreModule('stayWindow');
@@ -286,6 +287,7 @@ function createEvCharging({
     const state = socket();
     const session = charges.session();
     const current = charges.current();
+    const since = session || questionSession(current);
     const target = reservationId === null || reservationId === undefined ? null : Number(reservationId);
     if ((current ? current.reservationId : null) === target) return { ok: true, billed: false, unchanged: true };
     // Rule 6a — the operator answered about the payer on their screen: another device moved it since, nothing is done.
@@ -298,12 +300,12 @@ function createEvCharging({
         return fail(409, 'EV_STAY_NOT_IN_RESIDENCE', 'Ce séjour n’est pas en cours : la prise ne peut pas lui être facturée.');
       }
     }
-    if (fromSession && !(session && current && session.startIndex !== null)) return fail(409, 'EV_NO_SESSION', 'Aucune recharge en cours à reprendre.');
+    if (fromSession && !(since && current && since.startIndex !== null)) return fail(409, 'EV_NO_SESSION', 'Aucune recharge en cours à reprendre.');
     if (target !== null && (state.silent || (!fromSession && !state.energy))) return fail(409, 'EV_HOUSE_SILENT', 'La maison ne répond pas : impossible de relever le compteur.');
 
     let at = null;
     if (fromSession) {
-      at = { index: Math.max(session.startIndex, current.startIndex), readAt: takeBackFrom(session, current) };
+      at = { index: Math.max(since.startIndex, current.startIndex), readAt: takeBackFrom(since, current) };
     } else if (state && state.energy) {
       at = { index: state.energy.index, readAt: state.energy.readAt };
     }
@@ -319,8 +321,10 @@ function createEvCharging({
         charges.moveRuns({ since: at.readAt, index: at.index, reservationId: target });
       } else {
         const run = charges.openRun();
-        if (run) {
-          const index = at ? at.index : run.endIndex;
+        const index = run && (at ? at.index : run.endIndex);
+        if (run && energyKwh(run.startIndex, index) === 0) {
+          charges.giveRun(run.id, target);
+        } else if (run) {
           charges.endRun(run.id, now().toISOString(), index);
           charges.startRun({
             reservationId: target, chargerId: run.chargerId, startedAt: now().toISOString(), startIndex: index,
@@ -329,7 +333,7 @@ function createEvCharging({
       }
       if (target !== null) {
         charges.answerRequests(target, now().toISOString());
-        const opened = charges.open({
+        charges.open({
           reservationId: target,
           chargerId: state.chargerId,
           priceCentsPerKwh: state.priceCents,
@@ -344,9 +348,6 @@ function createEvCharging({
           if (!session) charges.startSession({ chargerId: state.chargerId, startedAt: state.vehicleReadAt || now().toISOString(), startIndex: at.index });
           charges.markPushed(now().toISOString());
         }
-        // A session under way is this charge's first one: never asked about as resumed.
-        const underWay = state.vehicle !== 'disconnected' && charges.session();
-        if (underWay) charges.setFirstSession(opened.id, underWay.startedAt);
       }
       return { ...outcome, message: changeMessage(target, current, outcome) };
     });
@@ -360,7 +361,7 @@ function createEvCharging({
       charges.clearQuestion(current.id);
       return { ok: true, billed: false };
     }
-    const index = Math.max(current.askedIndex, current.startIndex);
+    const index = current.askedIndex;
     return charges.atomic(() => {
       const outcome = closeCharge(current, { index, readAt: current.askedAt, endedBy: by });
       charges.moveRuns({ since: current.askedAt, index, reservationId: null });
@@ -513,7 +514,8 @@ function createEvCharging({
       question: current && current.askedAt ? { askedAt: current.askedAt, label: `Nouvelle recharge à ${atLabel(current.askedAt, 'fr')} : pour qui ?` } : null,
       runs: runsView(reservationId),
     };
-    if (!state) return { ...base, candidates: [], payer: null, session: null, refusal: null };
+    // The question outlives the socket: it names its payer.
+    if (!state) return { ...base, candidates: [], payer: base.question ? payerView(null) : null, session: null, refusal: null };
     const payer = payerView(state);
     const silentAt = state.lastPollAt ? atLabel(state.lastPollAt, 'fr') : null;
     return {

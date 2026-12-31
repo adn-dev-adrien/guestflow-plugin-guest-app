@@ -106,3 +106,11 @@ test('a deleted stay: its row ends and the owner’s begins', () => {
   ctx.see('charging');
   assert.deepEqual(ctx.stored().map((r) => [r.reservationId, Boolean(r.endedAt)]), [[1, true], [null, false]]);
 });
+
+test('rule 20 — a payer chosen as the charge begins takes the row: no empty one is left behind', () => {
+  const ctx = setUp({ payer: null });
+  ctx.see('charging');
+  ctx.evCharging.setPayer({ reservationId: 1 });
+  ctx.see('charging', 3, 2);
+  assert.deepEqual(ctx.stored().map((r) => r.reservationId), [1]);
+});

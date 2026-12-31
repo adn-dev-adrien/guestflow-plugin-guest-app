@@ -110,6 +110,10 @@ function createEvChargesModel(db) {
       db.prepare('UPDATE guest_ev_runs SET endedAt = ?, endIndex = COALESCE(?, endIndex) WHERE id = ?').run(endedAt, endIndex, Number(id));
     },
 
+    giveRun(id, reservationId) {
+      db.prepare('UPDATE guest_ev_runs SET reservationId = ? WHERE id = ?').run(reservationId, Number(id));
+    },
+
     reopenRun(id) {
       db.prepare('UPDATE guest_ev_runs SET endedAt = NULL WHERE id = ?').run(Number(id));
     },

@@ -7,6 +7,7 @@
  */
 
 const { parisTime } = require('./homeView');
+const { questionSession } = require('./evQuestion');
 
 const PUSH_CHANNEL = 'ev-charging';
 const PUSH_URL = '/?prise-ve=1';
@@ -102,7 +103,7 @@ function createEvSessions({
 
   /** Rule 13c — the session the operator may take back: there must be a guest payer and a start index to move from. */
   function view() {
-    const session = charges.session();
+    const session = charges.session() || questionSession(charges.current());
     if (!session) return null;
     return {
       startedAt: session.startedAt,

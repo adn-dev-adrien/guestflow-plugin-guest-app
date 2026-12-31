@@ -52,3 +52,13 @@ it('from a fiche the dialog reads and lists that stay’s charges', async () => 
   expect(await screen.findByText('31 déc. · 9 h 15 – 9 h 22 · 0,8 kWh · Jean Martin')).toBeInTheDocument();
   expect(guestAppApi.getEvCharging).toHaveBeenCalledWith(7);
 });
+
+it('« Votre véhicule » says the charge is not the guest’s, even once the socket is gone from the house', async () => {
+  guestAppApi.getEvCharging.mockResolvedValue({
+    configured: false, ownerLabel: 'Votre véhicule', candidates: [], requests: [], runs: [], session: null, refusal: null, payer: payerOf(jean), question: resumed.question,
+  });
+  renderWith(<EvChargingHomeLine />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Nouvelle recharge à 9 h 15 : pour qui ?' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Votre véhicule' }));
+  expect(guestAppApi.answerEvQuestion).toHaveBeenCalledWith(false, 'at-1');
+});

@@ -27,7 +27,7 @@ export default function EvChargingHomeLine() {
   const asked = param === '1' || param === 'reprise';
   const request = view && view.requests && view.requests[0];
   const question = view && view.question;
-  const relevant = Boolean(view && view.configured && (view.payer || view.candidates.length > 0 || request));
+  const relevant = Boolean(view && (question || (view.configured && (view.payer || view.candidates.length > 0 || request))));
 
   const clearParam = useCallback(() => {
     const next = new URLSearchParams(searchParams);
@@ -52,13 +52,13 @@ export default function EvChargingHomeLine() {
   if (!view) return error ? <ErrorAlert message="Impossible de lire la prise VE." onRetry={reload} sx={{ mb: 2 }} /> : null;
 
   const { payer, socket } = view;
-  const details = relevant && [payer && payer.energyLabel, payer && payer.amountLabel, socket.stateLabel].filter(Boolean).join(' · ');
+  const details = relevant && socket && [payer && payer.energyLabel, payer && payer.amountLabel, socket.stateLabel].filter(Boolean).join(' · ');
   return (
     <>
       {relevant && (
         <Card component="section" aria-label="Prise VE" sx={{ mb: 2 }}>
           <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
-            <EvStationOutlinedIcon sx={{ color: socket.vehicle === 'charging' && !socket.silent ? 'success.main' : 'text.secondary' }} />
+            <EvStationOutlinedIcon sx={{ color: socket && socket.vehicle === 'charging' && !socket.silent ? 'success.main' : 'text.secondary' }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2" color="text.secondary">Prise VE</Typography>
               <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
@@ -72,9 +72,11 @@ export default function EvChargingHomeLine() {
                 <Button onClick={() => setOpen({ ask: true })} sx={{ minHeight: 44, px: 0, textAlign: 'left', fontVariantNumeric: 'tabular-nums' }}>{question.label}</Button>
               )}
             </Box>
-            <Button onClick={() => setOpen({ preselectId: request ? request.reservationId : undefined })} sx={{ minHeight: 44, flexShrink: 0 }}>
-              {payer ? 'Changer' : 'Facturer un séjour'}
-            </Button>
+            {view.configured && (
+              <Button onClick={() => setOpen({ preselectId: request ? request.reservationId : undefined })} sx={{ minHeight: 44, flexShrink: 0 }}>
+                {payer ? 'Changer' : 'Facturer un séjour'}
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
