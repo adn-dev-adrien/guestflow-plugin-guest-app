@@ -38,6 +38,10 @@ const MODULES = Object.freeze([
   {
     key: 'comeToEstate', on: true, label: { fr: 'Venir au domaine', en: 'Getting to the estate' }, icon: 'directions', hint: 'Une carte sur l’accueil, de deux jours avant l’arrivée jusqu’à l’arrivée. Pas de tuile.', unmet: 'Sans carte tant que le nom et la position manquent (Paramètres › Établissement).',
   },
+  // specs/guest-app/guest-app-prepare-stay.md rule 12 — the switch of the home's « Préparer votre séjour » card; no tile.
+  {
+    key: 'prepareStay', on: true, label: { fr: 'Préparer votre séjour', en: 'Get ready for your stay' }, icon: 'clock', hint: 'Une carte sur l’accueil, de la réservation jusqu’à peu avant l’arrivée, avec les listes de l’écran « Avant l’arrivée ». Pas de tuile.', unmet: null,
+  },
   {
     key: 'booklet', on: true, label: { fr: 'Livret', en: 'Guide' }, icon: 'booklet', hint: 'Les pages publiées du livret de ce logement.', unmet: null,
   },
@@ -61,10 +65,10 @@ const MODULE_KEYS = Object.freeze(MODULES.map((m) => m.key));
 
 // `orders` is reached from the tab bar and the home's « Commandes en cours » row: rule 10's six tiles do
 // not hold it.
-const NOT_A_TILE = new Set(['orders', 'comeToEstate']);
+const NOT_A_TILE = new Set(['orders', 'comeToEstate', 'prepareStay']);
 
-// `comeToEstate` is a switch of the card the session carries (`cardOn`), never an entry of what a session shows: the payloads' `modules` do not list it.
-const CARD_ONLY = new Set(['comeToEstate']);
+// A switch of a card the session carries (`cardOn`), never an entry of what a session shows: the payloads' `modules` do not list it.
+const CARD_ONLY = new Set(['comeToEstate', 'prepareStay']);
 
 // Rule 5 and rule 6: a visitor has no gate, no shop and no order. Rule 65 (2026-11-10): a pre-arrival guest uses the
 // shop, the bath and « Mes commandes » like a stay, from the booking; the gate stays the stay's.
@@ -120,10 +124,10 @@ function readModules(stored) {
   return list.map((m, order) => ({ ...m, order }));
 }
 
-/** specs/guest-app/guest-app-establishment-contacts-and-directions.md rule 12 — whether the lodging has the « Venir au domaine » card switched on (on by default). */
 /** Whether the lodging keeps its « Portail » tile switched on (the reminder mails only promise the gate then). */
 const gateOn = (stored) => readModules(stored).find((m) => m.key === 'gate').on;
-const cardOn = (stored) => readModules(stored).find((m) => m.key === 'comeToEstate').on;
+/** Whether the lodging has the card of this module switched on (`comeToEstate`, `prepareStay`; on by default). */
+const cardOn = (stored, key) => readModules(stored).find((m) => m.key === key).on;
 
 // Rule 11bis — a shortcut into another module's pages exists only while that module is shown: the bath's
 // slots, quote and orders are the shop's.

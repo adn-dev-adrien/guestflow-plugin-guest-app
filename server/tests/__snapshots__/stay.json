@@ -54,7 +54,8 @@
           "partyLabel": "3 voyageurs",
           "statusLine": "Jour 2 sur 4",
           "shareUrl": "https://sejour.example.test/s/<TOKEN>"
-        }
+        },
+        "cardOrder": []
       }
     }
   },

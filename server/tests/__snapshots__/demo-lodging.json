@@ -77,7 +77,10 @@
             "label": "Signaler mon arrivée",
             "title": "Vous êtes arrivé ?",
             "detail": "Arrivée prévue à 15 h"
-          }
+          },
+          "cardOrder": [
+            "arrivalTime"
+          ]
         }
       }
     },
@@ -219,7 +222,8 @@
             "partySize": 2,
             "partyLabel": "2 voyageurs",
             "statusLine": "Jour 2 sur 4"
-          }
+          },
+          "cardOrder": []
         }
       }
     },

@@ -22,6 +22,7 @@ import ArrivalTimeCard from '../components/ArrivalTimeCard';
 import ComeToEstateCard from '../components/ComeToEstateCard';
 import BabyBedOfferCard from '../components/BabyBedOfferCard';
 import BedsCard from '../components/BedsCard';
+import PrepareStayCard, { PrepareStaySheet } from '../components/PrepareStayCard';
 import ArrivalTimeSheet from '../components/ArrivalTimeSheet';
 import ArrivalSignalSheet from '../components/ArrivalSignalSheet';
 import BathShiftSheet from '../components/BathShiftSheet';
@@ -294,8 +295,8 @@ export default function HomePage() {
   const babyBedCard = stay && (me.babyBedOffer || bedDone) ? (
     <BabyBedOfferCard
       offer={me.babyBedOffer}
-      confirmation={bedDone}
-      onBook={async (count) => { const done = await api.bookBabyBed(count); setBedDone(done.confirmation); await reload(); }}
+      confirmation={bedDone && bedDone.confirmation}
+      onBook={async (count) => { const done = await api.bookBabyBed(count); setBedDone({ confirmation: done.confirmation, order: me.cardOrder }); await reload(); }}
       onClosed={reload}
     />
   ) : null;
@@ -315,7 +316,27 @@ export default function HomePage() {
       <Icon name="chev" />
     </button>
   ) : null;
-  const left = <>{noticeList}{arrivalCard}{estateCard}{bedsCard}{babyBedCard}{evLine}{bathFirst}{tilesBlock}{noteLine}{bathAfter}{highlight}<InstallPrompt /></>;
+  const prepareCard = stay && me.prepareStay ? <PrepareStayCard card={me.prepareStay} onOpen={() => setSheet('prepare')} /> : null;
+  // specs/guest-app/guest-app-prepare-stay.md rules 14-17 — the cards above the tiles, keyed as `/me.cardOrder` names them and listed here in the default order.
+  const cards = {
+    notices: noticeList,
+    arrivalTime: arrivalCard,
+    comeToEstate: estateCard,
+    prepareStay: prepareCard,
+    bedsCard,
+    babyBedOffer: babyBedCard,
+    evCharge: evLine,
+    ...Object.fromEntries(bathFirst.map((node) => [`bath:${node.key}`, node])),
+  };
+  const order = [...(me.cardOrder || Object.keys(cards))];
+  // The server no longer lists a cot just booked: its confirmation stays where the offer was, ahead of what followed it.
+  if (bedDone && bedDone.order && !order.includes('babyBedOffer')) {
+    const next = bedDone.order.slice(bedDone.order.indexOf('babyBedOffer') + 1).find((key) => order.includes(key));
+    order.splice(next ? order.indexOf(next) : order.length, 0, 'babyBedOffer');
+  }
+  // DOM order is the visual order; a key the server did not name is never dropped.
+  const top = [...new Set([...order, ...Object.keys(cards)])].map((key) => (cards[key] ? <Fragment key={key}>{cards[key]}</Fragment> : null));
+  const left = <>{top}{tilesBlock}{noteLine}{bathAfter}{highlight}<InstallPrompt /></>;
   const right = <>{ongoing}{suggestion}{strip}</>;
 
   // Rules 9c-9d — the window has closed: the farewell card above a still copy of the home.
@@ -373,6 +394,7 @@ export default function HomePage() {
         <h3>{t('contacts.title')}</h3>
         <LodgingContacts />
       </BottomSheet>
+      <PrepareStaySheet card={me.prepareStay} open={sheet === 'prepare'} onClose={() => setSheet(null)} />
       <ComplementSheet notice={complementNotice} open={sheet === 'notice:complement'} onClose={() => setSheet(null)} />
       <ArrivalTimeSheet open={sheet === 'arrival'} onClose={() => setSheet(null)} onDone={reload} />
       <ArrivalSignalSheet open={sheet === 'signal'} onClose={() => setSheet(null)} onDone={async () => { await reload(); if (isSession) sessionCard.refresh(); }} />
