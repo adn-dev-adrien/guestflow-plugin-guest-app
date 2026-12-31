@@ -1,1 +1,0 @@
-- Application clients : une fois le sas d’arrivée fait, la carte « Départ à 10 h · Partir plus tard ? » ne s’affiche plus que la veille du départ (jusqu’à 20 h). Un paiement par carte en attente reste affiché.

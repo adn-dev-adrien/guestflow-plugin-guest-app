@@ -54,7 +54,7 @@ withCard('nothing changes before the payment: the order row carries the hour, a 
   assert.deepEqual([me.body.data.arrivalTime.state, me.body.data.arrivalTime.title], ['pending', 'Arrivée à 14 h en attente de paiement']);
   assert.equal(me.body.data.arrivalTime.pending.orderId, orderId);
   // specs/guest-app/guest-app-ev-charge-request.md rule 22 — once the arrival SAS is done the card waits for the eve, except while a payment is awaited.
-  db.prepare("UPDATE reservations SET arrivalSasDoneAt = '2026-01-01 10:00:00' WHERE id = ?").run(ctx.stayId);
+  db.prepare("UPDATE reservations SET arrivalSasDoneAt = '2099-01-01 10:00:00' WHERE id = ?").run(ctx.stayId);
   assert.equal((await ctx.call('GET', `${URL}/me`)).body.data.arrivalTime.state, 'pending');
   db.prepare('UPDATE reservations SET arrivalSasDoneAt = NULL WHERE id = ?').run(ctx.stayId);
   const page = await ctx.call('GET', `${URL}/orders/${orderId}`);

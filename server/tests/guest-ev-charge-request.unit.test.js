@@ -205,7 +205,7 @@ test('the migration keeps a charge in progress as it is, and runs twice', () => 
   const { EV_TABLES_SQL, MIGRATIONS } = require('../migrations');
   const db = new Database(':memory:');
   db.exec(EV_TABLES_SQL);
-  db.prepare("INSERT INTO guest_ev_charges (reservationId, chargerId, priceCentsPerKwh, startedAt, startIndex) VALUES (1, 'ev1', 35, '2026-12-31T08:00:00Z', 100)").run();
+  db.prepare("INSERT INTO guest_ev_charges (reservationId, chargerId, priceCentsPerKwh, startedAt, startIndex) VALUES (1, 'ev1', 35, '2099-12-31T08:00:00Z', 100)").run();
   const { up } = MIGRATIONS.find((m) => m.name === 'guest_ev_charge_request_v1');
   up(db);
   up(db);
