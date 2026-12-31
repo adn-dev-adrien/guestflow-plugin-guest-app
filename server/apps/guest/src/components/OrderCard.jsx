@@ -25,6 +25,9 @@ export function statusTone(status) {
 export const isPartyOrder = (order) => (order.lines || []).some((line) => line.kind === 'party');
 export const isArrivalOrder = (order) => (order.lines || []).some((line) => line.kind === 'arrivalTime');
 
+/** A paid game is alone in its order (guest-app-game-library.md rule 35): it never came from the cart. */
+export const isGameOrder = (order) => (order.lines || []).some((line) => line.kind === 'game');
+
 /** A bath moved alone by card rides on the same kind of order, worded as a bath move (rule 15). */
 export const isBathOnlyOrder = (order) => (order.lines || []).some((line) => line.kind === 'arrivalTime' && line.bathOnly);
 
@@ -60,7 +63,7 @@ export default function OrderCard({ order, compact = false, untitled = false, on
       {!compact && order.status === 'awaiting_payment' ? (
         <div style={{ display: 'grid', gap: 6 }}>
           {onResume ? <button type="button" className="btn block" onClick={onResume} disabled={busy}>{t('orders.resume')}</button> : null}
-          <button type="button" className="btn ghost block" onClick={onAbandon} disabled={busy}>{isPartyOrder(order) ? t('orders.abandonParty') : isArrivalOrder(order) ? t('orders.abandonArrival') : t('orders.abandon')}</button>
+          <button type="button" className="btn ghost block" onClick={onAbandon} disabled={busy}>{isGameOrder(order) ? t('orders.abandonGame') : isPartyOrder(order) ? t('orders.abandonParty') : isArrivalOrder(order) ? t('orders.abandonArrival') : t('orders.abandon')}</button>
         </div>
       ) : null}
       {compact ? (

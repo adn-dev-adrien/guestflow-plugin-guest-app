@@ -368,7 +368,7 @@ const TABLES = Object.freeze([
   'guest_sessions', 'guest_stay_links', 'guest_booklet_pages', 'guest_booklet_placements', 'guest_booklet_blocks',
   'guest_booklet_versions', 'guest_media', 'guest_orders', 'guest_home_blocks', 'guest_app_places', 'guest_demo_links',
   'guest_arrival_times', 'guest_bath_shifts', 'guest_arrival_saves', 'guest_session_links', 'guest_app_bath_spaces', 'guest_app_subject_values',
-  'guest_arrival_signals', 'guest_bed_assignments', 'guest_overflow_links', 'guest_ev_charges', 'guest_ev_session', 'guest_ev_requests', 'guest_ev_runs', 'guest_estate_cards',
+  'guest_arrival_signals', 'guest_bed_assignments', 'guest_overflow_links', 'guest_ev_charges', 'guest_ev_session', 'guest_ev_requests', 'guest_ev_runs', 'guest_estate_cards', 'guest_games', 'guest_game_loans',
   'guest_app_views',
 ]);
 
@@ -431,6 +431,46 @@ const keepOrderIdsCited = (db) => {
   raiseCounter(db, 'guest_orders', Math.max(highestCitedId(db, 'order:', ORDER_REF_SOURCES), highestBasketRef(db, 'guestOrder')));
 };
 
+// specs/guest-app/guest-app-game-library.md §5 — the games and their loans.
+const GAMES_SQL = `
+  CREATE TABLE IF NOT EXISTS guest_games (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT NOT NULL,
+    body             TEXT NOT NULL,
+    mediaIds         TEXT NOT NULL,
+    kind             TEXT NOT NULL,
+    minAge           INTEGER NOT NULL,
+    maxAge           INTEGER,
+    minPlayers       INTEGER NOT NULL,
+    maxPlayers       INTEGER NOT NULL,
+    duration         TEXT,
+    copies           INTEGER NOT NULL,
+    url              TEXT,
+    priceCents       INTEGER,
+    replacementCents INTEGER,
+    sortOrder        INTEGER NOT NULL,
+    published        INTEGER NOT NULL DEFAULT 0,
+    createdAt        TEXT NOT NULL,
+    updatedAt        TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS guest_game_loans (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    gameId         INTEGER NOT NULL,
+    reservationId  INTEGER NOT NULL,
+    status         TEXT NOT NULL,
+    reservedAt     TEXT,
+    outAt          TEXT,
+    missingAt      TEXT,
+    closedAt       TEXT,
+    orderId        INTEGER,
+    billing        TEXT,
+    saleRef        TEXT,
+    replacementRef TEXT,
+    lastGesture    TEXT
+  );
+  CREATE INDEX IF NOT EXISTS guest_game_loans_game ON guest_game_loans (gameId, status);
+`;
+
 const MIGRATIONS = Object.freeze([
   { name: 'guest_app_tables_v1', up: (db) => db.exec(TABLES_SQL) },
   { name: 'guest_orders_counter_floor_v5', up: keepOrderIdsCited },
@@ -475,6 +515,7 @@ const MIGRATIONS = Object.freeze([
   { name: 'guest_estate_map_v1', up: estateMapUp },
   { name: 'guest_app_views_v1', up: (db) => db.exec(VIEWS_SQL) },
   { name: 'guest_ev_charge_request_v1', up: evRequestUp },
+  { name: 'guest_game_library_v1', up: (db) => db.exec(GAMES_SQL) },
 ]);
 
 module.exports = {

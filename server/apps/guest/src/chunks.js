@@ -10,3 +10,4 @@ const onDemand = (name) => lazyChunk(() => import('./pages/onDemandPages').then(
 export const bedPlanPageChunk = onDemand('bedPlan');
 export const heatingRoomPageChunk = onDemand('heatingRoom');
 export const partyPageChunk = onDemand('party');
+export const gamesPageChunk = onDemand('games');

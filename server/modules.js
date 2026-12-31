@@ -26,6 +26,10 @@ const MODULES = Object.freeze([
   {
     key: 'places', on: true, label: { fr: 'Pratique', en: 'Essentials' }, icon: 'places', hint: 'La carte des commerces, services et points de déchets autour du domaine, saisie dans Réglages › Pratique. Visible dès qu’un lieu est publié.', unmet: 'Sans tuile tant qu’aucun lieu n’est publié (Réglages › Pratique).',
   },
+  // specs/guest-app/guest-app-game-library.md rule 5 — the games to borrow or play.
+  {
+    key: 'games', on: true, label: { fr: 'Ludothèque', en: 'Games library' }, icon: 'games', hint: 'Les jeux à emprunter ou à jouer sur place (Établissement › Ludothèque). Visible dès qu’un jeu est en ligne.', unmet: 'Sans tuile tant qu’aucun jeu n’est en ligne (Établissement › Ludothèque).',
+  },
   // specs/guest-app/guest-app-estate-map.md rule 1 — the satellite map of the estate and its cards.
   {
     key: 'estate', on: true, label: { fr: 'Le domaine', en: 'The estate' }, icon: 'estate', hint: 'La carte du domaine et ses fiches (Réglages › Le domaine). Visible dès qu’une fiche est en ligne.', unmet: 'Sans tuile tant qu’aucune fiche n’est en ligne (Réglages › Le domaine).',
@@ -83,6 +87,7 @@ const PREREQUISITES = Object.freeze({
   soliomap: (facts) => Boolean(facts.soliomapUrl),
   places: (facts) => Number(facts.publishedPlaces) > 0,
   estate: (facts) => Number(facts.onlineEstateCards) > 0,
+  games: (facts) => Number(facts.onlineGames) > 0,
   contacts: (facts) => Number(facts.contactCount) > 0,
   comeToEstate: (facts) => Boolean(facts.destination),
   home: (facts) => Boolean(facts.homeReady),

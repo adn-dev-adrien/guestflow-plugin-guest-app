@@ -20,7 +20,10 @@
     "La variable d’e-mail « Lien Mon séjour »",
     "Le Studio du livret (/studio)",
     "La page « Pratique » de l’application clients et de son Studio",
-    "Le lien de démo de l’application clients (Studio › Réglages)"
+    "Le lien de démo de l’application clients (Studio › Réglages)",
+    "La ligne « Ludothèque » du Tableau de bord",
+    "La notification push « Ludothèque »",
+    "L’étape « Jeux à rendre » du sas de départ"
   ],
   "requires": [],
   "guestflow": ">=3.10.0",
@@ -587,7 +590,10 @@
       "Demande le SDK 2.102.0 de GuestFlow."
     ],
     "1.44.0": [
-      "« Studio de l’appli » passe du menu au bandeau supérieur avec la prochaine version de GuestFlow ; d’ici là, il reste dans le menu.",
+      "« Ludothèque » dans l’appli séjour : les jeux à emprunter ou à jouer en ligne, réservables pendant le séjour, gratuits ou payants (carte ou note).",
+      "Le Tableau de bord suit les jeux à remettre et ceux chez les clients, avec une notification à chaque demande.",
+      "Le sas de départ demande si chaque jeu est rendu et propose son prix de remplacement.",
+      "Les jeux se règlent dans le Studio (Établissement › Ludothèque), avec import et export d’une archive .zip.",
       "Demande le SDK 2.102.0 de GuestFlow."
     ]
   }

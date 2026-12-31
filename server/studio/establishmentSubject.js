@@ -4,12 +4,12 @@
  * pickupPlace). The estate's position and the destination of « Venir au domaine » are GuestFlow's (Réglages › Établissement), not this subject's (specs/guest-app/guest-app-establishment-contacts-and-directions.md rules 9-10). No data moves: the tables of the service hours, the places, the photos and the demo link are read by their field types.
  */
 
-const { DECLARED } = require('../settings');
+const { DECLARED, DEFAULT_GAMES_PLACE, MAX_PICKUP_PLACE } = require('../settings');
 const { lockedSettingRefusal } = require('../evCharging');
 const { invokeOk, refuse } = require('./util');
 
 // `guestHost` is read, never written here: it is typed in Paramètres › Plugins (specs/guest-app/guest-app-demo-mode.md rule 33).
-const KEYS = Object.freeze(['appName', 'soliomapUrl', 'soliomapEmbed', 'maxOrderTotal', 'fulfilment', 'pickupPlace', 'evChargerId', 'evPricePerKwh']);
+const KEYS = Object.freeze(['appName', 'soliomapUrl', 'soliomapEmbed', 'maxOrderTotal', 'fulfilment', 'pickupPlace', 'evChargerId', 'evPricePerKwh', 'gamesPickupPlace', 'gamesPerStay']);
 const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true';
 
 /** The stored shape of a key, after its own check (the plugin settings keep strings). */
@@ -38,6 +38,8 @@ function createEstablishmentSubject({ settingsStore, evChargeActive = () => fals
     pickupPlace: get('pickupPlace') || '',
     evChargerId: get('evChargerId') || '',
     evPricePerKwh: Number(get('evPricePerKwh')) || null,
+    gamesPickupPlace: get('gamesPickupPlace') || DEFAULT_GAMES_PLACE,
+    gamesPerStay: Number(get('gamesPerStay')) || null,
   });
 
   const write = (id, patch) => {
@@ -152,6 +154,35 @@ function createEstablishmentSubject({ settingsStore, evChargeActive = () => fals
         save: 'bar',
         savedMessage: 'Enregistré.',
         sections: [{ key: 'estate', title: null, fields: [{ key: 'estateMap', type: 'estateMap', label: 'Fiches du domaine' }] }],
+      },
+      {
+        key: 'ludotheque',
+        title: 'Ludothèque',
+        icon: 'games',
+        save: 'bar',
+        savedMessage: 'Enregistré.',
+        preview: 'games',
+        sections: [
+          { key: 'games', title: null, fields: [{ key: 'games', type: 'games', label: 'Jeux' }] },
+          {
+            key: 'loans',
+            title: 'Prêt',
+            fields: [
+              {
+                key: 'gamesPickupPlace', type: 'text', label: 'Lieu de retrait', constraints: { maxLength: MAX_PICKUP_PLACE }, trim: true, check: checkOf('gamesPickupPlace'),
+              },
+              {
+                key: 'gamesPerStay',
+                type: 'number',
+                label: 'Jeux à la fois par séjour',
+                help: 'Réservés et empruntés. Vide : sans limite. Vous n’y êtes pas tenu.',
+                constraints: { min: 1, max: 20, step: 1 },
+                props: { placeholder: 'Sans limite' },
+                check: checkOf('gamesPerStay'),
+              },
+            ],
+          },
+        ],
       },
       {
         key: 'application',

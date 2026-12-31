@@ -6,7 +6,7 @@
 
 /** The types whose value the bar's Save writes. */
 const DRAFT_TYPES = new Set([
-  'switch', 'text', 'bilingualText', 'url', 'number', 'choice', 'checkboxes', 'media', 'position', 'rows', 'moduleList', 'weeklyHours', 'dateExceptions', 'shopItems', 'homeBlocks', 'bedPlan',
+  'switch', 'text', 'bilingualText', 'url', 'number', 'choice', 'checkboxes', 'media', 'position', 'rows', 'moduleList', 'weeklyHours', 'dateExceptions', 'shopItems', 'homeBlocks', 'bedPlan', 'games',
 ]);
 
 export const allFields = (screen) => screen.sections.flatMap((section) => section.fields);
@@ -27,6 +27,12 @@ export function valuesOf(screen) {
 /** The part of a value the server judges: the Studio sends back `[{ key, on }]` for the modules, and what changed for the shop. */
 export function payloadOf(field, value) {
   if (field.type === 'moduleList') return (value || []).map(({ key, on }) => ({ key, on }));
+  if (field.type === 'games') {
+    // `media`, `freeLabel`, `committed`, `statusLabel` are read only; `key` names a game not yet saved.
+    return (value || []).map(({
+      media, freeLabel, committed, statusLabel, key, ...game
+    }) => game);
+  }
   if (field.type === 'shopItems') {
     return (value || []).map((item) => ({
       kind: item.kind,

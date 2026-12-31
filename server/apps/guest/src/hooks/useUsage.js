@@ -14,7 +14,7 @@ const AWAY_MS = 30 * 60 * 1000;
 const SCREEN_OF = [
   ['/livret', 'booklet', 'booklet'], ['/boutique/bain', 'bath', 'shop'], ['/bain/', 'bath', 'shop'], ['/boutique', 'shop', 'shop'], ['/panier', 'cart', 'shop'],
   ['/couchages', 'beds'], ['/voyageurs', 'party'], ['/commande', 'orders'], ['/activites', 'activities', 'soliomap'], ['/pratique', 'places', 'places'],
-  ['/domaine', 'estate', 'estate'], ['/recharge', 'evCharging', 'evCharging'], ['/domotique', 'homeAutomation', 'home'],
+  ['/domaine', 'estate', 'estate'], ['/ludotheque', 'games', 'games'], ['/recharge', 'evCharging', 'evCharging'], ['/domotique', 'homeAutomation', 'home'],
 ];
 
 /** `{ screen, detail? }` of a route; a booklet page is the only content the address carries. No screen: `screen` is null. `has`: the modules shown. */

@@ -3,7 +3,7 @@
 const express = require('express');
 
 function buildAdminRouter({
-  lodgings, items, serviceHours, studio, studioSettings, stayLinks, orders, home, places, arrivalTime, arrivalSignal, bedPlan, bathAdmin, subjects, evCharge, estate, usage,
+  lodgings, items, serviceHours, studio, studioSettings, stayLinks, orders, home, places, arrivalTime, arrivalSignal, bedPlan, bathAdmin, subjects, evCharge, estate, usage, games,
 }) {
   const router = express.Router();
   router.get('/lodgings/:propertyId', lodgings.read);
@@ -57,6 +57,13 @@ function buildAdminRouter({
   // specs/guest-app/guest-app-estate-map.md §4.3 — the recipes of the cards.
   router.post('/estate-cards/import', estate.receiveRecipe, estate.importRecipe);
   router.get('/estate-cards/:id/recipe', estate.exportRecipe);
+
+  // specs/guest-app/guest-app-game-library.md §4.3 — the loans (admin and reception), and the library's recipe.
+  router.get('/game-loans', games.read);
+  router.post('/game-loans', games.give);
+  router.post('/game-loans/:id/:action', games.act);
+  router.post('/games/import', games.receiveRecipe, games.importRecipe);
+  router.get('/games/recipe', games.exportRecipe);
 
   // specs/guest-app/guest-app-bath-session-access.md rules 12, 20 — the bath spaces of the Studio, and each one's own booklet (scope `-resourceId`).
   router.get('/bath-spaces', bathAdmin.list);

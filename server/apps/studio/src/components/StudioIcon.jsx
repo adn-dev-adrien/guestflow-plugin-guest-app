@@ -28,6 +28,7 @@ import PublicIcon from '@mui/icons-material/Public';
 import SyncIcon from '@mui/icons-material/Sync';
 import BedOutlinedIcon from '@mui/icons-material/BedOutlined';
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
+import CasinoOutlinedIcon from '@mui/icons-material/CasinoOutlined';
 
 const GLYPHS = {
   gate: FenceIcon,
@@ -51,6 +52,7 @@ const GLYPHS = {
   photos: PhotoLibraryOutlinedIcon,
   bed: BedOutlinedIcon,
   estate: MapOutlinedIcon,
+  games: CasinoOutlinedIcon,
 };
 
 /** A page's action buttons draw the verbs the guest app's names stand for: `check` publishes, `ext` synchronises. */

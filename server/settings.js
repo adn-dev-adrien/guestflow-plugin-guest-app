@@ -10,6 +10,8 @@ const appNameOf = (stored, companyName) => String(stored || '').trim() || String
 
 const FULFILMENTS = Object.freeze(['delivery', 'pickup']);
 const MAX_PICKUP_PLACE = 200;
+// specs/guest-app/guest-app-game-library.md rules 9-10.
+const DEFAULT_GAMES_PLACE = 'Au bâtiment d’accueil';
 
 function httpsUrlError(value) {
   if (value === null || value === '') return null;
@@ -69,6 +71,8 @@ const DECLARED = Object.freeze([
     key: 'evPricePerKwh',
     validate: (v) => (v === null || v === '' || priceCentsOf(v) !== null ? null : 'Entre 0,01 € et 2,00 € le kWh, au centime près.'),
   },
+  { key: 'gamesPickupPlace', validate: (v) => (v === null || String(v).length <= MAX_PICKUP_PLACE ? null : `Le lieu de retrait fait au plus ${MAX_PICKUP_PLACE} caractères.`) },
+  { key: 'gamesPerStay', validate: (v) => (v === null || v === '' || (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 20) ? null : 'De 1 à 20 jeux, ou vide pour aucune limite.') },
   // specs/guest-app/guest-app-usage.md rule 14 — the day of the first recorded view, written once by the plugin.
   { key: 'usageSince', internal: true, validate: (v) => (v === null || /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? null : 'Date invalide.') },
   { key: 'pickupPlace', validate: (v) => (v === null || String(v).length <= MAX_PICKUP_PLACE ? null : `Le lieu de retrait fait au plus ${MAX_PICKUP_PLACE} caractères.`) },
@@ -89,5 +93,5 @@ function fulfilmentOf(get) {
 }
 
 module.exports = {
-  DECLARED, declaredWith, MAX_PICKUP_PLACE, DEFAULT_APP_NAME, appNameOf, OWN_HOST_REFUSAL, effectiveGuestHost, fulfilmentOf, ownHostsOf,
+  DECLARED, declaredWith, DEFAULT_GAMES_PLACE, MAX_PICKUP_PLACE, DEFAULT_APP_NAME, appNameOf, OWN_HOST_REFUSAL, effectiveGuestHost, fulfilmentOf, ownHostsOf,
 };

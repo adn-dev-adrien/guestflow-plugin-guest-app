@@ -16,6 +16,7 @@ const sdk = require('../../sdk');
 const labels = require('../orderLabels');
 const { parisDate } = require('../currentStay');
 const { isObject } = require('./inputShape');
+const { isGameOrder } = require('../models/ordersModel');
 
 const { isReceptionOnly } = sdk.coreModule('roles');
 const { sasLockReason } = sdk.coreModule('sasEditWindow');
@@ -52,7 +53,7 @@ const lineKeyOf = (line) => `${KEY_PREFIX[line.kind] || 'opt'}:${Number(line.id)
 const summaryOf = (line) => (line.kind === 'option' ? `${Number(line.quantity)} × ${line.title}` : line.title);
 
 function buildArrivalOrdersController({
-  db, orders, stays, stayLines, shop, stock, alertStock, sale, now, bookingOf = () => null,
+  db, orders, stays, stayLines, shop, stock, alertStock, sale, now, bookingOf = () => null, gameOrderCancelled = () => {},
 }) {
   const standing = (order) => ['confirmed', 'delivered'].includes(order.status);
   // Rule 103 — a 0 € order (the free bath hour) is an unpaid order like any other for the SAS: nothing to settle, editable and removable.
@@ -373,7 +374,8 @@ function buildArrivalOrdersController({
     const card = order.payment === 'card';
     // Review 2026-12-04 (rule 11) — an order on the note leaves its complement only through its own stored lines. A priced line that has none (a
     // breakfast merged into the stay's own line) cannot be taken off from here: cancelling the order would leave its amount billed. The fiche does it.
-    if (!card) {
+    // A game's line is a custom one of the order's own: the loop below takes it off.
+    if (!card && !isGameOrder(order)) {
       const claimed = stayLines().orderLines(order.reservationId).map((s) => ({ ...s, claimed: false }));
       const orphan = order.lines.some((line) => {
         if (!(Number(line.total) > 0)) return false;
@@ -399,6 +401,8 @@ function buildArrivalOrdersController({
         sdk.core.reservations.addHistory(db(), order.reservationId, 'update', [{ field: 'guestOrderCancelled', label: 'Commande client annulée', from: null, to: text }]);
         cancelled = orders().cancelByOperator(order.id, { now: at });
         if (!cancelled) throw new Error('guest order not cancellable');
+        // specs/guest-app/guest-app-game-library.md rule 37 — the reservation goes with its order.
+        if (isGameOrder(order)) gameOrderCancelled(order.id);
       })();
     } catch (err) {
       if (err !== REFUSED) throw err;

@@ -30,7 +30,7 @@ const labels = require('../orderLabels');
 const { composedNameOf, stayLodgingName } = require('../stayNaming');
 const { isInProgress } = require('../orderProgress');
 const { outOfStockOf } = require('../stock');
-const { isArrivalOrder, isPartyOrder } = require('../models/ordersModel');
+const { isArrivalOrder, isPartyOrder, isGameOrder } = require('../models/ordersModel');
 
 const publicHttp = sdk.coreModule('publicHttp');
 const { hoursLabel: minutesLabel } = sdk.coreModule('publicCatalogProjection');
@@ -145,7 +145,7 @@ const sessionsHours = (sessions) => sessions.reduce((sum, s) => sum + Math.max(0
 function buildOrdersController({
   db, orders, stays, lodgings, shop, scheduler, serviceHours, sale, payments, push, maxOrderTotal, guestHost, now,
   stock, alertStock = () => {}, fulfilment = () => ({ mode: 'delivery', place: null }), translator = null,
-  demoPricing = null, demoOrders = () => null, arrivalTime = () => null, party = () => null,
+  demoPricing = null, demoOrders = () => null, arrivalTime = () => null, party = () => null, gameLoans = () => null, gameNotice = () => {},
 }) {
   /**
    * Rule 61 — the article's title in the request's language, as the shop shows it: the quote's labels and the
@@ -609,7 +609,8 @@ function buildOrdersController({
     const text = labels.pushText(order, { lodging: stayNameOf(stay), dates, now: at });
     const name = [stay.clientFirstName, stay.clientLastName].filter(Boolean).join(' ');
     const refund = refundCents > 0 ? `${text} — trop-perçu de ${labels.priceLabel(refundCents / 100)} à rembourser` : text;
-    const reason = trueReason || (isArrivalOrder(order) ? 'heure ou séance plus disponible' : 'créneau, article ou prix plus disponible');
+    const gone = isGameOrder(order) ? 'jeu plus disponible' : 'créneau, article ou prix plus disponible';
+    const reason = trueReason || (isArrivalOrder(order) ? 'heure ou séance plus disponible' : gone);
     const body = conflict ? `${text} — payée, mais ${reason} : à rembourser` : refund;
     Promise.resolve()
       .then(() => push().sendToPref('guest-orders', { title: labels.pushTitle(name, { conflict }), body, url: labels.staffTarget(order, { conflict }) }))
@@ -802,7 +803,9 @@ function buildOrdersController({
   function orderView(stored, { lang, resourceLines = null, demoStay = null }) {
     const T = labels.textOf(lang);
     // The guest reads the article titles in their language; the stored French lines stay the team's (rule 61).
-    const order = labels.inLanguage(stored, translator ? translator(lang) : null);
+    const translated = labels.inLanguage(stored, translator ? translator(lang) : null);
+    // A game's English name is the library's own, kept on its line.
+    const order = isGameOrder(translated) ? { ...translated, lines: translated.lines.map(({ titleEn, ...l }) => ({ ...l, title: (lang === 'en' && titleEn) || l.title })) } : translated;
     const chip = labels.deliveryChip(order, lang);
     const stay = demoStay || stays().byId(order.reservationId) || {};
     const composed = composedNameOf(demoStay ? null : stay, lang);
@@ -850,7 +853,7 @@ function buildOrdersController({
         ? { paymentUrl: order.paymentUrl } : {}),
       // Rule 35 — an abandoned order's lines go back in the cart.
       // An abandoned arrival hour has no cart: the sheet offers the hour again.
-      ...(order.status === 'abandoned' && !isArrivalOrder(order) && !isPartyOrder(order) ? { cartLines: order.lines.map(cartLineOf) } : {}),
+      ...(order.status === 'abandoned' && !isArrivalOrder(order) && !isPartyOrder(order) && !isGameOrder(order) ? { cartLines: order.lines.map(cartLineOf) } : {}),
     };
   }
 
@@ -967,7 +970,7 @@ function buildOrdersController({
   /** Middleware — without the shop module, an order page belongs to the guest only when it is an arrival-hour payment (rule 15). */
   const arrivalOrderOnly = (req, res, next) => {
     const order = ownOrder(req);
-    return order && (isArrivalOrder(order) || isPartyOrder(order)) ? next() : fail(res, refusal(404, 'MODULE_OFF', 'moduleOff'));
+    return order && (isArrivalOrder(order) || isPartyOrder(order) || isGameOrder(order)) ? next() : fail(res, refusal(404, 'MODULE_OFF', 'moduleOff'));
   };
   /** Middleware — without the shop module, only the terms of a bath (the hour change moves a session) are readable. */
   const hourlyTermsOnly = (req, res, next) => (req.params.activity === 'resource' ? next() : fail(res, refusal(404, 'MODULE_OFF', 'moduleOff')));
@@ -1033,6 +1036,7 @@ function buildOrdersController({
     let moved = [];
     let arrivalNotice = null;
     let partyNotice = null;
+    let gamePaid = false;
     db().transaction(() => {
       db().prepare('UPDATE guest_orders SET heldUntil = NULL WHERE id = ?').run(order.id);
       const conflict = (reason = 'créneau ou article plus disponible, commande non honorée') => {
@@ -1056,6 +1060,18 @@ function buildOrdersController({
         partyNotice = settled.notify;
         outcome = settled.overpaidCents > 0
           ? partlyOwed('guest-order-paid', settled.overpaidCents, `voyageurs facturés ${labels.priceLabel((paidCents - settled.overpaidCents) / 100)} au lieu de ${labels.priceLabel(paidCents / 100)}`)
+          : { effect: 'guest-order-paid' };
+        return null;
+      }
+      // specs/guest-app/guest-app-game-library.md rule 35 — the last copy is judged, and the line sold, by the loans.
+      if (isGameOrder(order)) {
+        const settled = gameLoans().paid(order, {
+          at, paidCents, paidDate, providerPaymentId, source: ORDER_SOURCE, markPaid: () => orders().markPaid(order.id, { now: at, paidAt, deliverAt: null, deliverMoved: false }),
+        });
+        if (settled.conflict) return conflict(settled.conflict);
+        gamePaid = true;
+        outcome = settled.overpaidCents > 0
+          ? partlyOwed('guest-order-paid', settled.overpaidCents, `jeu facturé ${labels.priceLabel((paidCents - settled.overpaidCents) / 100)} au lieu de ${labels.priceLabel(paidCents / 100)}`)
           : { effect: 'guest-order-paid' };
         return null;
       }
@@ -1100,6 +1116,7 @@ function buildOrdersController({
     // Rule 25 — the arrival hour's push leaves once the payment is committed, never before.
     if (arrivalNotice) arrivalNotice();
     if (partyNotice) partyNotice();
+    if (gamePaid) gameNotice(after);
     return outcome;
   }
 
@@ -1110,7 +1127,8 @@ function buildOrdersController({
   function orderSold({ source, orderRef } = {}) {
     const match = source === ORDER_SALE_SOURCE ? /^order:(\d+)$/.exec(String(orderRef || '')) : null;
     const order = match ? orders().findById(Number(match[1])) : null;
-    if (order) notifyStaff(order);
+    // A game tells the staff on its own channel, never a second time on « Commandes clients ».
+    if (order && !isGameOrder(order)) notifyStaff(order);
   }
 
   /** Rule 36 — every minute: an order unpaid 30 minutes on expires and its slots go back to the planning. */

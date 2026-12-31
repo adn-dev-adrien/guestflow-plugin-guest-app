@@ -304,6 +304,7 @@ function lineLabel(line, lang = 'fr') {
     return `${line.title} · ${line.sessions.map((s) => sessionLabel(s, lang)).join(' ; ')}`;
   }
   if (line.kind === 'breakfast') return `${line.title} · ${textOf(lang).breakfast((line.mornings || []).length, timeLabel(line.time, lang))}`;
+  if (line.kind === 'game') return line.title;
   // A line refused before it had a count (an hourly one with no session) names the article only.
   return line.quantity === undefined ? line.title : `${line.quantity} × ${line.title}`;
 }
@@ -324,6 +325,7 @@ function pushLines(order, { now = new Date() } = {}) {
     }
     if (line.kind === 'arrivalTime') return arrivalLineLabel(line);
     if (line.kind === 'party') return partyWords.orderLineLabel(line);
+    if (line.kind === 'game') return line.title;
     if (Array.isArray(line.sessions) && line.sessions.length) {
       return `${hoursLabel(line.sessions)} ${String(line.title).toLowerCase()} ${dayLabel(line.sessions[0].date)} ${timeLabel(line.sessions[0].start)}`;
     }
@@ -355,6 +357,7 @@ const staffTarget = (order, { conflict = false } = {}) => (!conflict && order.re
 function unitLabel(line, lang = 'fr') {
   if (line.kind === 'arrivalTime') return arrivalLineLabel(line, lang);
   if (line.kind === 'party') return partyWords.orderLineLabel(line, lang);
+  if (line.kind === 'game') return '';
   if (line.kind === 'resource' && Array.isArray(line.sessions) && line.sessions.length) return line.sessions.map((s) => sessionLabel(s, lang)).join(' ; ');
   if (line.kind === 'breakfast') return textOf(lang).breakfast((line.mornings || []).length, timeLabel(line.time, lang));
   const price = Number(line.unitPrice);

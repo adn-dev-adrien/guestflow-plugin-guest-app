@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import Banner from './Banner';
-import { isArrivalOrder } from './OrderCard';
+import { isArrivalOrder, isGameOrder } from './OrderCard';
 import { useCart } from '../hooks/useCart';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../hooks/useSession';
@@ -22,7 +22,7 @@ export default function PendingPaymentBanner() {
   const { lang } = useSession();
   const [busy, setBusy] = useState(false);
   const list = useLoad(() => api.orders().catch(() => null), [lang]);
-  const order = ((list.data && list.data.orders) || []).find((o) => o.status === 'awaiting_payment' && o.paymentUrl && !isArrivalOrder(o));
+  const order = ((list.data && list.data.orders) || []).find((o) => o.status === 'awaiting_payment' && o.paymentUrl && !isArrivalOrder(o) && !isGameOrder(o));
   if (!order) return null;
 
   const back = async () => {
