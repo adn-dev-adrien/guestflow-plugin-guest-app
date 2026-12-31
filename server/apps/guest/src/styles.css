@@ -1063,8 +1063,8 @@ div.slot.own{cursor:default}
 
 /* specs/guest-app/guest-app-game-library.md §6 — « Ludothèque »: the filters, the photo shelf, a game's sheet. */
 .gfilters .lab{flex:none;align-self:center;font-size:13px;font-weight:600;color:var(--ink-soft)}
-.gfilters .chip{min-height:44px;min-width:44px;justify-content:center}
-.gfilters .chip::after{content:none}
+.gfilters .chip,.gmine .chip{min-height:44px;min-width:44px;justify-content:center}
+.gfilters .chip::after,.gmine .chip::after{content:none}
 .gcount{margin:6px 0 0;font:400 18px/1.2 var(--display);color:var(--sapin)}
 .shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
 .app.wide .shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -1079,7 +1079,7 @@ div.slot.own{cursor:default}
 .gtag{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:700;padding:4px 8px;border-radius:2px;background:var(--card);color:var(--ink)}
 .gtag.taken{background:var(--warn-soft);color:var(--warn)}
 .gtag.reserved,.gtag.yours{background:var(--ok-soft);color:var(--ok)}
-.gmine{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px 14px}
+.gmine{display:grid;gap:8px;margin-bottom:6px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px 14px}
 .gmine h2{font-size:17px;margin:0}
 .gmine div{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14px}
 .gmine span{display:grid;min-width:0;overflow-wrap:anywhere}
