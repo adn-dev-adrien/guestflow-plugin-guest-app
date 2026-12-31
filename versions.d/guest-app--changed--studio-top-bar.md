@@ -1,1 +1,0 @@
-- « Studio de l’appli » passe du menu au bandeau supérieur avec la prochaine version de GuestFlow ; d’ici là, il reste dans le menu.
