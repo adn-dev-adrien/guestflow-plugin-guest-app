@@ -6,9 +6,13 @@
  * after 30 minutes in a row under it, as Sowel's own metered charger does.
  */
 
+const { parisTime } = require('./homeView');
+
 const PUSH_CHANNEL = 'ev-charging';
 const PUSH_URL = '/?prise-ve=1';
 const METERED_END_MS = 30 * 60 * 1000;
+// specs/guest-app/guest-app-ev-charge-request.md rule 18 — an interruption shorter than this is the same charge.
+const SAME_CHARGE_MS = 2 * 60 * 1000;
 
 /** Rule 13b — the words of the push: the payer's name and lodging. */
 const pushOf = ({ guestName, lodgingName }) => ({
@@ -17,12 +21,49 @@ const pushOf = ({ guestName, lodgingName }) => ({
   url: PUSH_URL,
 });
 
+/** specs/guest-app/guest-app-ev-charge-request.md rule 15 — a charge that resumes: who is billed, and whether it is for them. */
+const questionOf = ({ guestName, lodgingName }, startedAt) => ({
+  title: 'Nouvelle recharge : pour qui ?',
+  body: `Facturée à ${guestName} · ${lodgingName} · ${parisTime(startedAt, 'fr')}. Pour vous ?`,
+  url: '/?prise-ve=reprise',
+});
+
 function createEvSessions({
   charges, socket, stayLabel, push, now = () => new Date(),
 }) {
+  /** Rule 18 — one row per stretch during which the car draws current. A silent house or a missing reading ends nothing: the next reading does. */
+  function trackRun(state) {
+    if (state && (state.silent || (state.metered && state.powerW === null))) return;
+    const at = now().toISOString();
+    const drawing = Boolean(state) && state.vehicle === 'charging';
+    const index = state && state.energy ? state.energy.index : null;
+    const payer = charges.current();
+    const reservationId = payer ? payer.reservationId : null;
+    const open = charges.openRun();
+    if (open) {
+      const sameSocket = Boolean(state) && open.chargerId === state.chargerId;
+      if (drawing && sameSocket && open.reservationId === reservationId) {
+        if (index !== null) charges.readRun(open.id, index);
+        return;
+      }
+      charges.endRun(open.id, at, sameSocket ? index : null);
+    }
+    if (!drawing || index === null) return;
+    const last = charges.lastRun();
+    if (last && last.chargerId === state.chargerId && last.reservationId === reservationId && now() - Date.parse(last.endedAt) < SAME_CHARGE_MS) {
+      charges.reopenRun(last.id);
+      charges.readRun(last.id, index);
+    } else {
+      charges.startRun({
+        reservationId, chargerId: state.chargerId, startedAt: at, startIndex: index,
+      });
+    }
+  }
+
   /** Reads the socket once: opens, closes or pushes. → the session row, or null. */
   function observe() {
     const state = socket();
+    trackRun(state);
     if (!state || (state.metered ? state.powerW === null : !state.vehicle)) return charges.session();
     let session = charges.session();
     if (session && session.chargerId !== state.chargerId) {
@@ -46,9 +87,15 @@ function createEvSessions({
       session = charges.session();
     }
     const payer = charges.current();
-    if (state.vehicle === 'charging' && payer && !session.pushedAt) {
-      charges.markPushed(now().toISOString());
-      Promise.resolve().then(() => push(pushOf(stayLabel(payer.reservationId)))).catch(() => {});
+    if (state.vehicle === 'charging' && payer) {
+      if (!payer.firstSessionAt) charges.setFirstSession(payer.id, session.startedAt);
+      if (!session.pushedAt) {
+        charges.markPushed(now().toISOString());
+        const resumed = Boolean(payer.firstSessionAt) && payer.firstSessionAt !== session.startedAt;
+        if (resumed) charges.ask(payer.id, session.startedAt, session.startIndex);
+        const who = stayLabel(payer.reservationId);
+        Promise.resolve().then(() => push(resumed ? questionOf(who, session.startedAt) : pushOf(who))).catch(() => {});
+      }
     }
     return charges.session();
   }

@@ -161,6 +161,19 @@ function firstOpening(from, schedule, until) {
   return null;
 }
 
+const ALL_DAY = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((day) => [day, [{ from: '00:00', to: '24:00' }]]));
+
+/**
+ * specs/guest-app/guest-app-ev-charge-request.md rule 2a — whether the team is on site at `at`, else the next moment it is (looked for up to `until`).
+ * Unlike the shop, no stored hours does not lift the closures.
+ */
+function onSite(at, schedule, until) {
+  const judged = schedule.unconstrained ? { ...schedule, unconstrained: false, weekly: ALL_DAY } : schedule;
+  if (isOpenAt(at, judged) && !absenceEnd(at, judged)) return { open: true };
+  const back = reopeningAfter(at, judged, until);
+  return { open: false, next: back === undefined ? nextOpening(at, judged, until) : back };
+}
+
 const STEP_MS = STEP_MINUTES * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 
@@ -337,5 +350,5 @@ function deliveryAfterPayment({ deliverAt, leadMinutes, at, stay, schedule }) {
 module.exports = {
   openingOn,
   deliveryAfterPayment, deliveryPicker, deliveryTimes, ignitionInHours, nextOpening, outsideStay, rangesOn, serviceState, wallClock,
-  absenceNotice, breakfastServed, reopeningAfter,
+  absenceNotice, breakfastServed, onSite, reopeningAfter,
 };

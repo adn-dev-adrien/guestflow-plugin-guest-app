@@ -48,6 +48,11 @@ function createStaysModel(db) {
       return db.prepare('SELECT arrivalSasDoneAt FROM read_reservations WHERE id = ?').get(Number(id)) || null;
     },
 
+    /** specs/guest-app/guest-app-ev-charge-request.md rule 2 — the two SAS that open and close « Demander une recharge ». */
+    sasMarks(id) {
+      return db.prepare('SELECT arrivalSasDoneAt, departureSasDoneAt FROM read_reservations WHERE id = ?').get(Number(id)) || null;
+    },
+
     /**
      * specs/guest-app/guest-app-come-to-estate.md rules 3-5 — the stay's arrival marks: when the arrival SAS was FIRST validated (SQLite UTC text; a
      * re-opened SAS re-stamps `arrivalSasDoneAt`, its history entry keeps the first instant) and the check-in box. */

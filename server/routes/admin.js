@@ -31,6 +31,7 @@ function buildAdminRouter({
   // specs/guest-app/guest-app-ev-charging.md rules 4-13 — who the garage socket bills.
   router.get('/ev-charging', evCharge.readOperator);
   router.put('/ev-charging/payer', evCharge.setPayer);
+  router.post('/ev-charging/answer', evCharge.answer);
   // specs/guest-app/guest-app-usage.md rule 13 — admin only: not on the reception's list.
   router.get('/usage', usage.read);
   router.get('/items', items.list);

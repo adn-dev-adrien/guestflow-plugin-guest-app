@@ -12,6 +12,7 @@ const publicHttp = sdk.coreModule('publicHttp');
 
 const TEXTS = Object.freeze({
   fr: Object.freeze({
+    evRequestClosed: 'La demande de recharge n’est pas ouverte pour le moment.',
     unknownCode: 'Ce code n’est pas reconnu.',
     stayPending: 'Votre séjour se prépare. Le lien s’ouvrira dans quelques minutes.',
     stayNotFound: 'Nous n’avons pas trouvé ce séjour. Vérifiez le nom et le numéro.',
@@ -136,6 +137,7 @@ const TEXTS = Object.freeze({
     annexNotFree: 'Ce logement n’est pas libre à vos dates.',
   }),
   en: Object.freeze({
+    evRequestClosed: 'You cannot ask for a charge right now.',
     unknownCode: 'This code is not recognised.',
     stayPending: 'Your stay is being prepared. The link will open in a few minutes.',
     stayNotFound: 'We could not find this stay. Check the name and the number.',

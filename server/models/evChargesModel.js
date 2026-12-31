@@ -56,6 +56,83 @@ function createEvChargesModel(db) {
         .get(Number(reservationId), `ev-charge:${Number(chargeId)}`) || null;
     },
 
+    setFirstSession(id, startedAt) {
+      db.prepare('UPDATE guest_ev_charges SET firstSessionAt = ? WHERE id = ?').run(startedAt, Number(id));
+    },
+
+    /** The question « pour qui ? » of a resumed charge: the session's start and the index held then; a further one replaces it. */
+    ask(id, askedAt, askedIndex) {
+      db.prepare('UPDATE guest_ev_charges SET askedAt = ?, askedIndex = ? WHERE id = ?').run(askedAt, askedIndex, Number(id));
+    },
+
+    clearQuestion(id) {
+      db.prepare('UPDATE guest_ev_charges SET askedAt = NULL, askedIndex = NULL WHERE id = ?').run(Number(id));
+    },
+
+    latestRequest(reservationId) {
+      return parse(db.prepare('SELECT * FROM guest_ev_requests WHERE reservationId = ? ORDER BY id DESC LIMIT 1').get(Number(reservationId)));
+    },
+
+    addRequest(reservationId, requestedAt) {
+      db.prepare('INSERT INTO guest_ev_requests (reservationId, requestedAt) VALUES (?, ?)').run(Number(reservationId), requestedAt);
+    },
+
+    answerRequests(reservationId, answeredAt) {
+      db.prepare('UPDATE guest_ev_requests SET answeredAt = ? WHERE reservationId = ? AND answeredAt IS NULL').run(answeredAt, Number(reservationId));
+    },
+
+    /** The stays still waiting, each with its last request, newest first. */
+    pendingRequests() {
+      return db.prepare('SELECT reservationId, MAX(requestedAt) AS requestedAt FROM guest_ev_requests WHERE answeredAt IS NULL GROUP BY reservationId ORDER BY requestedAt DESC').all();
+    },
+
+    openRun() {
+      return parse(db.prepare('SELECT * FROM guest_ev_runs WHERE endedAt IS NULL').get());
+    },
+
+    lastRun() {
+      return parse(db.prepare('SELECT * FROM guest_ev_runs ORDER BY id DESC LIMIT 1').get());
+    },
+
+    startRun({
+      reservationId, chargerId, startedAt, startIndex, endedAt = null, endIndex = startIndex,
+    }) {
+      db.prepare('INSERT INTO guest_ev_runs (reservationId, chargerId, startedAt, startIndex, endedAt, endIndex) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(reservationId, chargerId, startedAt, startIndex, endedAt, endIndex);
+    },
+
+    /** `endIndex` of a running row is its last reading, so that a row can end without one. */
+    readRun(id, endIndex) {
+      db.prepare('UPDATE guest_ev_runs SET endIndex = ? WHERE id = ?').run(endIndex, Number(id));
+    },
+
+    endRun(id, endedAt, endIndex = null) {
+      db.prepare('UPDATE guest_ev_runs SET endedAt = ?, endIndex = COALESCE(?, endIndex) WHERE id = ?').run(endedAt, endIndex, Number(id));
+    },
+
+    reopenRun(id) {
+      db.prepare('UPDATE guest_ev_runs SET endedAt = NULL WHERE id = ?').run(Number(id));
+    },
+
+    /** Everything drawn since `index` (read at `since`) goes to `reservationId`; a row straddling it is split there. */
+    moveRuns({ since, index, reservationId }) {
+      const at = new Date(since).toISOString();
+      db.prepare('UPDATE guest_ev_runs SET reservationId = ? WHERE startIndex >= ? AND (endedAt IS NULL OR endedAt >= ?)').run(reservationId, index, at);
+      db.prepare('SELECT * FROM guest_ev_runs WHERE startIndex < ? AND endIndex > ? AND (endedAt IS NULL OR endedAt > ?)').all(index, index, at).forEach((run) => {
+        this.endRun(run.id, at, index);
+        this.startRun({
+          ...run, reservationId, startedAt: at, startIndex: index,
+        });
+      });
+    },
+
+    /** A stay's rows, all of them; else the 20 latest of every payer. Newest first. */
+    runs(reservationId = null) {
+      return reservationId === null
+        ? db.prepare('SELECT * FROM guest_ev_runs ORDER BY startedAt DESC, id DESC LIMIT 20').all()
+        : db.prepare('SELECT * FROM guest_ev_runs WHERE reservationId = ? ORDER BY startedAt DESC, id DESC').all(Number(reservationId));
+    },
+
     session() {
       return parse(db.prepare('SELECT * FROM guest_ev_session WHERE id = 1').get());
     },
