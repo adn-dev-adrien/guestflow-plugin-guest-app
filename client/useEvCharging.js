@@ -4,7 +4,7 @@ import guestAppApi from './guestAppApi';
 
 const POLL_MS = 30 * 1000;
 
-export default function useEvCharging() {
+export default function useEvCharging(reservationId) {
   const [view, setView] = useState(null);
   const [error, setError] = useState(false);
   // Only the latest read lands; a failed one keeps the last view.
@@ -12,12 +12,12 @@ export default function useEvCharging() {
   const reload = useCallback(async () => {
     const mine = ++seq.current;
     try {
-      const body = await guestAppApi.getEvCharging();
+      const body = await guestAppApi.getEvCharging(reservationId);
       if (mine === seq.current) { setView(body); setError(false); }
     } catch {
       if (mine === seq.current) setError(true);
     }
-  }, []);
+  }, [reservationId]);
 
   useEffect(() => {
     reload();

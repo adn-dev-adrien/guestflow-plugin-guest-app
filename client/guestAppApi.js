@@ -43,7 +43,8 @@ const guestAppApi = {
   getRecentOrders: () => call('/orders/recent'),
   // Rules 41bis, 43, 45 — « Commandes clients », « Marquer livrée / retirée », the planning cards.
   // specs/guest-app/guest-app-ev-charging.md rules 4, 13c-13d — who the garage socket bills, and the move of the payer (`expectedPayerId`: the payer on screen, null for the owner).
-  getEvCharging: () => call('/ev-charging'),
+  getEvCharging: (reservationId) => call(reservationId ? `/ev-charging?reservationId=${reservationId}` : '/ev-charging'),
+  answerEvQuestion: (keep, askedAt) => call('/ev-charging/answer', { method: 'POST', body: { keep, askedAt } }),
   setEvPayer: (reservationId, { fromSession = false, expectedPayerId }) => call('/ev-charging/payer', { method: 'PUT', body: { reservationId, fromSession, expectedPayerId } }),
   getOrders: (status = 'todo') => call(`/orders?status=${encodeURIComponent(status)}`),
   // Rule 87 — an unpaid order of the arrival SAS changed: `{ lines, removeSessions, removeMornings, removeOrder }`.

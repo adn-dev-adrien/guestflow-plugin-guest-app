@@ -2,7 +2,7 @@
  * SasEvChargeStep — « Prise VE », the first page of the departure SAS while the stay pays for the garage socket
  * (specs/guest-app/guest-app-ev-charging.md rule 12).
  *
- * The charge in progress as the server words it (`evCharge`: kWh, amount, start). « Arrêter et facturer » closes the charge, writes its line
+ * The charge in progress as the server words it (`evCharge`: kWh, amount, start; `runs`, the stay's charges one by one). « Arrêter et facturer » closes the charge, writes its line
  * on the stay, then the SAS data is read again (`onRefresh`). The step stays in the wizard for the rest of the dialog session in a done state
  * (`value.done`: « Facturé · 23,4 kWh · 8,19 € », « Rien consommé », and the server's notes — a flag, what to enter by hand), so « Suivant » goes on
  * to the other pages and the recap shows the line. The server refuses the departure commit while the charge is active, so the step cannot be skipped.
@@ -14,6 +14,7 @@ import {
   Alert, Box, Button, CircularProgress, Stack, Typography,
 } from '@mui/material';
 import guestAppApi from './guestAppApi';
+import { EvRunList } from './EvChargingDialog';
 
 export default function SasEvChargeStep({
   data, value, onChange, onRefresh,
@@ -58,6 +59,7 @@ export default function SasEvChargeStep({
       <Typography variant="body2">
         La recharge est arrêtée et ajoutée à la note du séjour avant le départ.
       </Typography>
+      <EvRunList runs={charge.runs} />
       {error && <Alert severity="error">{error}</Alert>}
       <Button
         variant="contained"

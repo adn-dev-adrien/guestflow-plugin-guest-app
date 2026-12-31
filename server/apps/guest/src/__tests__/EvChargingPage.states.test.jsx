@@ -10,7 +10,7 @@ const ME = {
   modules: [...(ME_STAY.modules || []), { key: 'evCharging' }],
   tiles: [...ME_STAY.tiles, { key: 'evCharging', label: 'Recharge', order: 4 }],
 };
-const IDLE = { pricePerKwh: 0.35, priceLabel: '0,35 € / kWh', activateText: 'Demandez-nous pour brancher votre véhicule.', active: null, past: [] };
+const IDLE = { pricePerKwh: 0.35, priceLabel: '0,35 € / kWh', request: null, active: null, past: [] };
 const ACTIVE = {
   ...IDLE,
   active: {
@@ -22,11 +22,11 @@ const NOTE = { due: { lines: [], total: 0, totalLabel: '0 €' }, paid: { lines:
 afterEach(() => vi.unstubAllGlobals());
 
 describe('« Recharge »', () => {
-  it('rule 14: not the payer — the price and « demandez-nous »', async () => {
+  it('rule 14: not the payer — the price', async () => {
     stubApi(baseRoutes({ 'GET /me': ME, 'GET /ev-charging': IDLE, 'GET /note': NOTE }));
     renderApp('/recharge');
     expect(await screen.findByText('0,35 € / kWh')).toBeInTheDocument();
-    expect(screen.getByText('Demandez-nous pour brancher votre véhicule.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Demander une recharge' })).toBeNull();
   });
 
   it('rule 15: the charge in progress shows its amount, kWh and the reading time', async () => {

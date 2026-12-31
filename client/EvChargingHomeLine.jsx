@@ -4,6 +4,8 @@
  *
  * Drawn only when a stay in residence can pay or a guest is the payer. The staff push opens the home with `?prise-ve=1`: the dialog
  * opens, and the parameter is removed when it closes.
+ * specs/guest-app/guest-app-ev-charge-request.md rules 8-9, 16: the stays asking for a charge and the question of a resumed one are said here;
+ * `?prise-ve=1&sejour=<id>` preselects the stay that asked, `?prise-ve=reprise` opens the question.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -14,29 +16,35 @@ import EvChargingDialog from './EvChargingDialog';
 import useEvCharging from './useEvCharging';
 
 const PARAM = 'prise-ve';
+const STAY_PARAM = 'sejour';
 
 export default function EvChargingHomeLine() {
   const { view, error, reload } = useEvCharging();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [open, setOpen] = useState(false);
-  const asked = searchParams.get(PARAM) === '1';
-  const relevant = Boolean(view && view.configured && (view.payer || view.candidates.length > 0));
+  // What the dialog was opened on: `{ preselectId?, ask? }`, null while closed.
+  const [open, setOpen] = useState(null);
+  const param = searchParams.get(PARAM);
+  const asked = param === '1' || param === 'reprise';
+  const request = view && view.requests && view.requests[0];
+  const question = view && view.question;
+  const relevant = Boolean(view && view.configured && (view.payer || view.candidates.length > 0 || request));
 
   const clearParam = useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete(PARAM);
+    next.delete(STAY_PARAM);
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
   const known = Boolean(view);
   useEffect(() => {
     if (!asked || !known) return;
-    if (relevant) setOpen(true);
+    if (relevant) setOpen({ preselectId: searchParams.get(STAY_PARAM) || undefined, ask: param === 'reprise' });
     else if (!open) clearParam();
-  }, [asked, known, relevant]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [asked, known, relevant, param]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => {
-    setOpen(false);
+    setOpen(null);
     if (asked) clearParam();
     reload();
   };
@@ -57,14 +65,20 @@ export default function EvChargingHomeLine() {
                 {payer ? `${payer.guestName} · ${payer.lodgingName}` : view.ownerLabel}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>{details}</Typography>
+              {(view.requests || []).map((r) => (
+                <Typography key={r.reservationId} variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>{r.label}</Typography>
+              ))}
+              {question && (
+                <Button onClick={() => setOpen({ ask: true })} sx={{ minHeight: 44, px: 0, textAlign: 'left', fontVariantNumeric: 'tabular-nums' }}>{question.label}</Button>
+              )}
             </Box>
-            <Button onClick={() => setOpen(true)} sx={{ minHeight: 44, flexShrink: 0 }}>
+            <Button onClick={() => setOpen({ preselectId: request ? request.reservationId : undefined })} sx={{ minHeight: 44, flexShrink: 0 }}>
               {payer ? 'Changer' : 'Facturer un séjour'}
             </Button>
           </CardContent>
         </Card>
       )}
-      {open && <EvChargingDialog open onClose={close} onChanged={reload} />}
+      {open && <EvChargingDialog open {...open} onClose={close} onChanged={reload} />}
     </>
   );
 }

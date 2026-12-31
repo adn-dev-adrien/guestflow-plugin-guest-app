@@ -176,6 +176,7 @@ export const api = {
   // specs/guest-app/guest-app-home-automation.md §4.3 — the « Domotique » page, a light tap, and that tap's state.
   home: () => request('GET', '/home'),
   evCharging: () => request('GET', '/ev-charging'),
+  requestEvCharge: () => request('POST', '/ev-charging/request', { body: {} }),
   // specs/guest-app/guest-app-estate-map.md §4.3 — the cards of « Le domaine », cached by the service worker.
   estate: () => request('GET', '/estate'),
   switchLight: (lightId, on) => request('POST', `/home/lights/${encodeURIComponent(lightId)}`, { body: { on } }),

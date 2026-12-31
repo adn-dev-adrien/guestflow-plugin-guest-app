@@ -1,0 +1,3 @@
+- Application clients, page « Recharge » : le voyageur peut « Demander une recharge », de son accueil (sas d’arrivée fait) à son heure de départ, tant que l’équipe est sur place. Vous recevez la notification « Recharge VE » et la ligne « Prise VE » du Tableau de bord indique qui demande.
+- « Recharge VE » : quand une recharge reprend sur la prise d’un séjour facturé, une notification demande « pour qui ? » (le séjour, votre véhicule ou un autre séjour). Sans réponse, le séjour en place continue de payer.
+- La fenêtre « Prise VE » et l’étape « Prise VE » du sas de départ listent chaque recharge avec ses heures et ses kWh.
