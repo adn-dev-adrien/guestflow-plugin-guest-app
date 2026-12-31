@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import AppBar from '../components/AppBar';
-import OrderCard, { isArrivalOrder, isBathOnlyOrder, isPartyOrder } from '../components/OrderCard';
+import OrderCard, { isArrivalOrder, isBathOnlyOrder, isGameOrder, isPartyOrder } from '../components/OrderCard';
 import ErrorAlert from '../components/ErrorAlert';
 import Skeleton from '../components/Skeleton';
 import { useCart } from '../hooks/useCart';
@@ -51,13 +51,14 @@ export function OrderPage() {
     );
   }
 
+  const game = isGameOrder(order);
   const abandon = async () => {
     setBusy(true);
     setActionError(null);
     try {
       const out = await api.abandon(order.id);
-      if (out.cartLines) cart.restore(out.cartLines);
-      navigate(isPartyOrder(order) ? '/voyageurs' : isArrivalOrder(order) ? '/' : '/panier');
+      if (out.cartLines && !game) cart.restore(out.cartLines);
+      navigate(game ? '/ludotheque' : isPartyOrder(order) ? '/voyageurs' : isArrivalOrder(order) ? '/' : '/panier');
     } catch (err) {
       setActionError(err);
     } finally {
@@ -70,12 +71,12 @@ export function OrderPage() {
       <div className="scroll enter">
         <div className="done">
           <svg className="chk" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" /><path d="M30 52l13 13 27-29" /></svg>
-          <h1>{isBathOnlyOrder(order) ? t('order.shiftSent') : isPartyOrder(order) ? t('order.partySent') : isArrivalOrder(order) ? t('order.arrivalSent') : t('order.sent')}</h1>
+          <h1>{isBathOnlyOrder(order) ? t('order.shiftSent') : isPartyOrder(order) ? t('order.partySent') : isArrivalOrder(order) ? t('order.arrivalSent') : game ? t('order.gameSent') : t('order.sent')}</h1>
           {order.demo ? <p className="demoline">{t('demo.confirmed')}</p> : null}
           {[order.promise, ...(order.extraPromises || [])].filter(Boolean).map((text) => <p key={text}>{text}</p>)}
           <div style={{ width: '100%', maxWidth: 520, display: 'grid', gap: 12, textAlign: 'left' }}>
             <OrderCard order={order} />
-            <button type="button" className="btn ghost block" onClick={() => navigate('/')}>{t('order.home')}</button>
+            <button type="button" className="btn ghost block" onClick={() => navigate(game ? '/ludotheque' : '/')}>{t(game ? 'order.games' : 'order.home')}</button>
           </div>
         </div>
       </div>
@@ -83,7 +84,7 @@ export function OrderPage() {
   }
   return (
     <div className="scroll enter">
-      <AppBar title={t('order.title', { id: order.id })} back="/commandes" />
+      <AppBar title={t('order.title', { id: order.id })} back={game ? '/ludotheque' : '/commandes'} />
       <div className="pad">
         {[order.promise, ...(order.extraPromises || [])].filter(Boolean).map((text) => <p key={text} style={{ margin: 0 }}>{text}</p>)}
         {actionError ? <ErrorAlert error={actionError} /> : null}
