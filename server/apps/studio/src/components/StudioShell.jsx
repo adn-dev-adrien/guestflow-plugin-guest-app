@@ -1,8 +1,9 @@
 /**
  * StudioShell — the studio's frame (rules 47-48, specs/guest-app/guest-app-studio-subject-interface.md rule 15): a top bar (« Studio du livret », back to GuestFlow), a
  * side navigation read from `GET /studio/subjects` — « Lieux » (every instance of every `places` subject, by subject order then name, greyed when out of the app), the
- * screens of the place chosen, then each other group (« Réglages »: the singleton subjects' screens) — and the screen. From 900 px the navigation is a column;
- * below, a drawer behind the menu button. Every move goes through the dirty-form guard.
+ * screens of the place chosen, then each other group (« Réglages »: the singleton subjects' screens) — and the screen. From 900 px the navigation is a column.
+ * « Statistiques » closes the column with « Utilisation de l'appli » (specs/guest-app/guest-app-usage.md rule 13), of no subject. Below 900 px,
+ * a drawer behind the menu button. Every move goes through the dirty-form guard.
  *
  * Props: `groups` (`GET /studio/subjects`), `children` (the routed screen).
  */
@@ -15,11 +16,12 @@ import {
 import { useTheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined';
 import PlaceList from './PlaceList';
 import { ScreenIcon } from './StudioIcon';
 import { PageTitleProvider, usePageTitle } from '@guestflow/hooks/usePageTitle';
 import { useGuardedNavigate } from '../hooks/useDirtyGuard';
-import { firstPlace, parsePath, screenPath } from '../utils/studioPaths';
+import { USAGE_PATH, firstPlace, parsePath, screenPath } from '../utils/studioPaths';
 
 const NAV_WIDTH = 248;
 const itemSx = { borderRadius: 2, minHeight: 44 };
@@ -86,6 +88,13 @@ function Navigation({ groups, onGo }) {
           </List>
         </Box>
       ))}
+      <Divider sx={{ my: 1 }} />
+      <List dense aria-label="Statistiques" subheader={<ListSubheader disableSticky sx={subheaderSx}>Statistiques</ListSubheader>}>
+        <ListItemButton selected={pathname === USAGE_PATH} aria-current={pathname === USAGE_PATH ? 'page' : undefined} sx={itemSx} onClick={() => go(USAGE_PATH)}>
+          <ListItemIcon sx={{ minWidth: 36 }}><BarChartOutlinedIcon fontSize="small" /></ListItemIcon>
+          <ListItemText primary="Utilisation de l’appli" />
+        </ListItemButton>
+      </List>
     </Box>
   );
 }

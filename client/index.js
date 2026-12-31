@@ -3,7 +3,6 @@ import { lazy } from 'react';
 import RoomServiceOutlinedIcon from '@mui/icons-material/RoomServiceOutlined';
 import EvStationOutlinedIcon from '@mui/icons-material/EvStationOutlined';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
-import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined';
 import { countOrderTasks } from './planningOrderTasks';
 
 const itemFields = (key) => ({
@@ -104,12 +103,9 @@ export default {
     // delivered from the order's card on the planning.
     routes: [
       { path: '/commandes-app', Component: lazy(() => import('./GuestOrdersPage')), roles: ['admin'] },
-      // specs/guest-app/guest-app-usage.md rule 13 — who opened the app and what they looked at.
-      { path: '/utilisation-app', Component: lazy(() => import('./UsagePage')), roles: ['admin'] },
     ],
     'nav.items': [
       { path: '/commandes-app', label: 'Commandes clients', Icon: RoomServiceOutlinedIcon, after: '/planning' },
-      { path: '/utilisation-app', label: 'Utilisation de l’appli', Icon: BarChartOutlinedIcon, after: '/planning' },
     ],
     // specs/guest-app/guest-app-ev-charging.md rule 4 — who the garage socket bills, a line of the home (admin and « Accueil »).
     'dashboard.status': [{ key: 'ev-charge', order: 10, Component: lazy(() => import('./EvChargingHomeLine')) }],
