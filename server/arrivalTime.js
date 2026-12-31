@@ -19,12 +19,15 @@ const LATE_CLOSES_AT = '20:00';
  * nothing is changeable after it. `today`: the Paris date, `nowTime` the Paris `HH:MM`.
  */
 function cardShows({
-  startDate, endDate = null, today, nowTime = '00:00', validated = false,
+  startDate, endDate = null, today, nowTime = '00:00', validated = false, pending = false,
 }) {
   if (!startDate) return false;
   if (!endDate) return !validated && dayReached(addDays(startDate, -CARD_LEAD_DAYS), today) && !dayPassed(startDate, today);
   const eve = addDays(endDate, -1);
   if (dayReached(endDate, today)) return false;
+  // specs/guest-app/guest-app-ev-charge-request.md rule 22 — a payment awaited always shows; after the arrival SAS only the departure is left, said on its eve.
+  if (pending) return true;
+  if (validated && !dayReached(eve, today)) return false;
   return !(dayReached(eve, today) && nowTime >= LATE_CLOSES_AT);
 }
 

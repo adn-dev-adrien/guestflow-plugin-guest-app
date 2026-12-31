@@ -416,8 +416,9 @@ function buildArrivalTimeController({
     const marks = arrivals().marks(stay.id);
     if (!marks || stay.kind !== 'reservation') return null;
     const today = parisDate(at);
+    const pending = pendingOf(stay.id, at);
     if (!arrivalTime.cardShows({
-      startDate: marks.startDate, endDate: marks.endDate, today, nowTime: parisTime(at), validated: marks.validated,
+      startDate: marks.startDate, endDate: marks.endDate, today, nowTime: parisTime(at), validated: marks.validated, pending: Boolean(pending),
     })) return null;
     const arrivalPart = arrivalTime.arrivalPartShows({ startDate: marks.startDate, endDate: marks.endDate, today, validated: marks.validated });
     return arrivalTime.cardView({
@@ -425,7 +426,7 @@ function buildArrivalTimeController({
       time: marks.checkInTime || stay.defaultCheckIn || '15:00',
       checkOutTime: marks.checkOutTime || stay.defaultCheckOut || '10:00',
       startDate: marks.startDate,
-      pending: pendingOf(stay.id, at),
+      pending,
       arrivalPart,
       refundable: arrivalTime.refundableOn({ startDate: marks.startDate, today }),
       lang,

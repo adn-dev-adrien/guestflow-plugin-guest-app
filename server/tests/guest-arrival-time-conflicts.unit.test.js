@@ -31,8 +31,8 @@ test('the arrival validated while the sheet is open: 409 « Votre arrivée est d
     db.prepare('UPDATE reservations SET arrivalSasDoneAt = ? WHERE id = ?').run(new Date().toISOString(), ctx.stayId);
     const refused = await ctx.call('POST', `${URL}/arrival-time`, { time: '18:00', payment: 'none' });
     assert.deepEqual([refused.status, refused.body.error.code, refused.body.error.message], [409, 'ARRIVAL_DONE', 'Votre arrivée est déjà enregistrée.']);
-    // Early-late-booking rule 4 — the arrival part is gone, the card speaks of the departure only.
-    assert.equal((await ctx.call('GET', `${URL}/me`)).body.data.arrivalTime.state, 'departure');
+    // Only the departure is left to speak of, and that waits for its eve (guest-app-ev-charge-request rule 22).
+    assert.equal((await ctx.call('GET', `${URL}/me`)).body.data.arrivalTime ?? null, null);
     const page = await ctx.call('GET', `${URL}/arrival-time`);
     assert.deepEqual([page.status, page.body.data.arrival], [200, null]);
   } finally { await ctx.close(); }
