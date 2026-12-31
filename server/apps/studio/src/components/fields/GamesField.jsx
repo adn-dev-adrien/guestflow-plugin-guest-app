@@ -113,8 +113,10 @@ function GameEditor({
           renderItem={(id, { index, handle, up, down }) => (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
               {handle}
-              <Thumb media={mediaOf(game, id)} size={64} />
-              <Typography variant="body2" sx={{ flex: 1, color: 'text.secondary' }}>{index === 0 ? 'Couverture' : ''}</Typography>
+              <Box sx={{ flex: 1 }}>
+                <Thumb media={mediaOf(game, id)} size={64} />
+                {index === 0 ? <Typography variant="caption" sx={{ color: 'text.secondary' }}>Couverture</Typography> : null}
+              </Box>
               {up}
               {down}
               <Tooltip title="Retirer">
