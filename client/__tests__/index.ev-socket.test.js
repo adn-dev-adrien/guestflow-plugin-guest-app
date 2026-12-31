@@ -11,7 +11,7 @@ const action = contributes['reservation.barActions'].find((a) => a.key === 'ev-c
 it('« Prise VE » has no route and no menu entry; it is a `dashboard.status` line', () => {
   expect(contributes.routes.map((r) => r.path)).toEqual(['/commandes-app', '/studio-appli']);
   expect(contributes['nav.items'].map((i) => i.path)).toEqual(['/commandes-app', '/studio-appli']);
-  expect(contributes['dashboard.status']).toHaveLength(1);
+  expect(contributes['dashboard.status'].map((c) => c.key)).toContain('ev-charge');
 });
 
 it.each([
