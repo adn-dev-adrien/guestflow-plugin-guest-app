@@ -1,7 +1,7 @@
 {
   "id": "guest-app",
   "name": "Application clients",
-  "version": "1.44.0",
+  "version": "1.45.0",
   "description": "L’application « Mon séjour » des clients : livret d’accueil, portail, Soliomap et boutique du séjour.",
   "icon": "door",
   "group": "stay",
@@ -594,6 +594,10 @@
       "Le Tableau de bord suit les jeux à remettre et ceux chez les clients, avec une notification à chaque demande.",
       "Le sas de départ demande si chaque jeu est rendu et propose son prix de remplacement.",
       "Les jeux se règlent dans le Studio (Établissement › Ludothèque), avec import et export d’une archive .zip.",
+      "Demande le SDK 2.102.0 de GuestFlow."
+    ],
+    "1.45.0": [
+      "« Studio de l’appli » passe du menu au bandeau supérieur avec la prochaine version de GuestFlow ; d’ici là, il reste dans le menu.",
       "Demande le SDK 2.102.0 de GuestFlow."
     ]
   }
