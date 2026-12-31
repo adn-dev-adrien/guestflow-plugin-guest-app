@@ -21,13 +21,14 @@ const { fail } = require('../refusals');
 const { shopState } = require('./shopController');
 const { isObject, positiveInt } = require('./inputShape');
 const {
-  GameRefusal, agesLabel, badge, euros, guestWords, onlineRefusals, pick, playersLabel, staffWords, validateGame,
+  GameRefusal, agesLabel, amountLabel, badge, guestWords, onlineRefusals, pick, playersLabel, staffWords, validateGame,
 } = require('../games');
 const { PUSH_CHANNEL, orderLines, releaseAt } = require('../gameLoans');
 const { createGameRecipe } = require('../gameRecipe');
 const { isGameOrder } = require('../models/ordersModel');
 const { receiveArchive, writeZip } = require('../recipeArchive');
 
+const { toCents } = sdk.coreModule('money');
 const publicHttp = sdk.coreModule('publicHttp');
 const paymentProviders = sdk.coreModule('paymentProviders');
 const { isReceptionOnly } = sdk.coreModule('roles');
@@ -82,7 +83,6 @@ const WORDS = Object.freeze({
 
 const fullName = (stay) => (stay ? [stay.clientFirstName, stay.clientLastName].filter(Boolean).join(' ') : '');
 const largest = (view) => (view ? Object.values(view.sizes).at(-1) : null);
-const centsOf = (amount) => Math.round(Number(amount) * 100);
 
 function buildGamesController({
   loans, games, media, stays, lodgings, orders, settingsStore, collectionOf, payments, push, guestHost, uploadsDir, transaction, demoOrders, replay, now,
@@ -104,12 +104,12 @@ function buildGamesController({
   /** What an order was taken at, whatever the game costs today. */
   const orderedCents = (orderId) => {
     const own = orderId ? orders().findById(orderId) : null;
-    return own ? centsOf(own.total) : null;
+    return own ? toCents(own.total) : null;
   };
 
   /** Rule 18 — one push per request of a guest. Best effort. */
   function tellStaff(stay, game, { ordered, billing, orderId = null }) {
-    const price = euros(orderedCents(orderId));
+    const price = amountLabel(orderedCents(orderId));
     const how = { card: `${price} payés par carte`, note: `${price} sur la note`, free: 'offert' }[billing] || 'gratuit';
     const payload = {
       title: `${fullName(stay)} ${ordered ? 'commande' : 'réserve'} « ${game.name.fr} »`,
@@ -143,7 +143,7 @@ function buildGamesController({
       if (day === parisDate(at)) return W.today;
       return day === addDays(parisDate(at), 1) ? W.tomorrow : dayLabel(day, lang);
     };
-    const settled = (billing, cents) => [billing === 'free' || !cents ? null : euros(cents, lang), W.settled[billing]].filter(Boolean).join(' ');
+    const settled = (billing, cents) => [billing === 'free' || !cents ? null : amountLabel(cents, lang), W.settled[billing]].filter(Boolean).join(' ');
     // Rule of the app — it words « for the whole stay », « cancel: contact us » and the pick-up place itself: the note never repeats them.
     const noteOf = (loan, game) => [
       loan.status === 'out' ? W.bringBack : (loan.billing ? W.keptStay : W.keptUntil(dayOfRelease(loan.reservedAt))),
@@ -196,7 +196,7 @@ function buildGamesController({
         playable: Boolean(game.url),
         // Rule 36 — the address of a paid game leaves the server only once it is paid for.
         url: game.url && (!price || ordered) ? game.url : null,
-        priceLabel: euros(price, lang),
+        priceLabel: amountLabel(price, lang),
         badgeLabel: badge(price, lang),
         ordered,
         state,
@@ -392,7 +392,7 @@ function buildGamesController({
     if (!loan.billing) return null;
     if (loan.billing === 'free') return 'Offert';
     const cents = orderedCents(loan.orderId);
-    return `${cents ? `${euros(cents)} ` : ''}${loan.billing === 'card' ? 'payé par carte' : 'sur la note'}`;
+    return `${cents ? `${amountLabel(cents)} ` : ''}${loan.billing === 'card' ? 'payé par carte' : 'sur la note'}`;
   }
 
   const committedOf = (gameId, held) => held.filter((l) => l.gameId === gameId).length;
@@ -438,7 +438,7 @@ function buildGamesController({
           photo: thumbOf(g, mediaOf),
           freeLabel: availability(free, g.copies),
           free,
-          priceLabel: euros(g.priceCents),
+          priceLabel: amountLabel(g.priceCents),
           holders: held.filter((l) => l.gameId === g.id).map((l) => ({ reservationId: l.reservationId, billed: Boolean(l.billing) })),
         };
       }),
@@ -500,7 +500,7 @@ function buildGamesController({
     const mediaOf = media().viewer();
     return list.map((loan) => {
       const game = games().get(loan.gameId);
-      const replacementLabel = game ? euros(game.replacementCents) : null;
+      const replacementLabel = game ? amountLabel(game.replacementCents) : null;
       return {
         id: loan.id,
         name: game ? game.name.fr : '',

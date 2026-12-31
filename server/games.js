@@ -5,6 +5,7 @@
 
 const { validateText } = require('./bookletBlocks');
 const { priceLabel } = require('./orderLabels');
+const { eurosLabel } = require('./partyWords');
 
 const KINDS = Object.freeze(['board', 'outdoor', 'digital', 'escape']);
 const FIELDS = Object.freeze(['name', 'body', 'kind', 'minAge', 'maxAge', 'minPlayers', 'maxPlayers', 'duration', 'copies', 'url', 'price', 'replacementPrice', 'mediaIds']);
@@ -85,7 +86,7 @@ const onlineRefusals = (game) => [
 
 const pick = (text, lang) => (text ? (lang === 'en' && text.en) || text.fr || '' : '');
 // Always to the cent (« 4,00 € »); the badge on the photo is the short one (« 4 € »).
-const euros = (cents, lang = 'fr') => (cents ? new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100) : null);
+const amountLabel = (cents, lang = 'fr') => (cents ? eurosLabel(cents, lang) : null);
 const badge = (cents, lang = 'fr') => (cents ? priceLabel(cents / 100, lang) : null);
 
 function agesLabel(game, lang = 'fr') {
@@ -134,5 +135,5 @@ const guestWords = (refusal, lang) => refusal.custom || REFUSALS[refusal.code]?.
 const staffWords = (refusal) => refusal.custom || REFUSALS[refusal.code]?.[3] || REFUSALS[refusal.code]?.[1] || refusal.message;
 
 module.exports = {
-  KINDS, LIMITS, GameRefusal, agesLabel, badge, euros, guestWords, onlineRefusals, pick, playersLabel, staffWords, validateGame,
+  KINDS, LIMITS, GameRefusal, agesLabel, amountLabel, badge, guestWords, onlineRefusals, pick, playersLabel, staffWords, validateGame,
 };
