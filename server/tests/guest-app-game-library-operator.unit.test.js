@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  ADMIN, addGame, db, gameLines, loanRows, open, order, reserve, reset,
+  ADMIN, LEAVING, addGame, db, gameLines, loanRows, open, order, reserve, reset,
 } = fx;
 
 const act = (ctx, id, action, body = {}) => ctx.call('POST', `${ADMIN}/game-loans/${id}/${action}`, body);
@@ -66,7 +66,7 @@ withStay('rules 22-24: the departure is refused until each game is answered; the
   await act(ctx, id, 'missing', { bill: true });
   await act(ctx, id, 'return');
   assert.deepEqual([gameLines(ctx.stayId), ctx.api.gameSasView(ctx.stayId)[0].answer], [[], 'returned']);
-}, { stay: { start: -2, end: 1 } });
+}, LEAVING);
 
 withStay('rules 19, 21: a stay over shows « Non rendu », and « Retirer du stock » is the administrator’s', async (ctx) => {
   const game = addGame({ copies: 2 });

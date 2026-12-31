@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  ADMIN, URL, addGame, db, gameLines, library, loanRows, open, order, orderRow, payCard, payLink, reserve, reset, settle,
+  ADMIN, LEAVING, URL, addGame, db, gameLines, library, loanRows, open, order, orderRow, payCard, payLink, reserve, reset, settle,
 } = fx;
 
 const act = (ctx, id, action, body = {}) => ctx.call('POST', `${ADMIN}/game-loans/${id}/${action}`, body);
@@ -15,7 +15,6 @@ const withStay = (name, fn, options) => test(name, async () => {
   const ctx = await open(options);
   try { await fn(ctx); } finally { await ctx.close(); }
 });
-const LEAVING = { stay: { start: -2, end: 1 } };
 
 withStay('rule 24: « Rendu » touched by mistake goes back to « Pas rendu » and is billed', async (ctx) => {
   const game = addGame({ replacementCents: 2500 });
