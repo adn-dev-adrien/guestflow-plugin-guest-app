@@ -104,12 +104,13 @@ export default {
     // delivered from the order's card on the planning.
     routes: [
       { path: '/commandes-app', Component: lazy(() => import('./GuestOrdersPage')), roles: ['admin'] },
-      // Rule 47 — the Studio, right under « Commandes clients »; admin only, like the Studio itself.
+      // Rule 47 — the Studio; admin only, like the Studio itself.
       { path: '/studio-appli', Component: lazy(() => import('./StudioRedirect')), roles: ['admin'] },
     ],
     'nav.items': [
       { path: '/commandes-app', label: 'Commandes clients', Icon: RoomServiceOutlinedIcon, after: '/planning' },
-      { path: '/studio-appli', label: 'Studio de l’appli', Icon: PhoneIphoneOutlinedIcon, after: '/planning' },
+      // Rule 47 — an icon of the top bar; a GuestFlow that does not know `topBar` draws it here, under « Commandes clients ».
+      { path: '/studio-appli', label: 'Studio de l’appli', Icon: PhoneIphoneOutlinedIcon, after: '/planning', topBar: true },
     ],
     // specs/guest-app/guest-app-ev-charging.md rule 4 — who the garage socket bills, a line of the home (admin and « Accueil »).
     'dashboard.status': [{ key: 'ev-charge', order: 10, Component: lazy(() => import('./EvChargingHomeLine')) }],
