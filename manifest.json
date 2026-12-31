@@ -20,7 +20,10 @@
     "La variable d’e-mail « Lien Mon séjour »",
     "Le Studio du livret (/studio)",
     "La page « Pratique » de l’application clients et de son Studio",
-    "Le lien de démo de l’application clients (Studio › Réglages)"
+    "Le lien de démo de l’application clients (Studio › Réglages)",
+    "La ligne « Ludothèque » du Tableau de bord",
+    "La notification push « Ludothèque »",
+    "L’étape « Jeux à rendre » du sas de départ"
   ],
   "requires": [],
   "guestflow": ">=3.10.0",

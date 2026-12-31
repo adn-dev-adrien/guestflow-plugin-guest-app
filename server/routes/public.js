@@ -10,7 +10,7 @@ const { webManifest } = require('../webManifest');
 const { languageOf } = require('../language');
 
 function buildPublicRouter({
-  controller, shop, orders, arrivalTime, booklet, guestSession, limiters, appName = () => null, manifestModules = () => [], home, places, note, bath, arrivalSignal, babyBed, bedPlan, party, stayCode, evCharge, estate, usage,
+  controller, shop, orders, arrivalTime, booklet, guestSession, limiters, appName = () => null, manifestModules = () => [], home, places, note, bath, arrivalSignal, babyBed, bedPlan, party, stayCode, evCharge, estate, usage, games,
 }) {
   const router = express.Router();
   // Rule 52 — the install manifest: the same for every guest, readable before any session, revalidated on each read.
@@ -114,6 +114,12 @@ function buildPublicRouter({
   router.get('/places', limiters.read, booklet.reader, requireModule('places', controller.shownKeysOf), places.guestRead);
   // specs/guest-app/guest-app-estate-map.md §4.3 — the same readers as « Pratique », and « Mon bain ».
   router.get('/estate', limiters.read, booklet.reader, requireModule('estate', controller.shownKeysOf), estate.guestRead);
+  // specs/guest-app/guest-app-game-library.md §4.3 — read like « Pratique »; reserving and ordering are a stay session's.
+  router.get('/games', limiters.read, booklet.reader, requireModule('games', controller.shownKeysOf), games.guestRead);
+  const gameRoute = [limiters.read, guestSession.requireSession, requireModule('games', controller.shownKeysOf), guestSession.requireStayGuest];
+  router.post('/games/loans/:id/cancel', ...gameRoute, games.cancelOwn);
+  router.post('/games/:id/reserve', ...gameRoute, limiters.arrivalTime, games.reserve);
+  router.post('/games/:id/order', ...gameRoute, limiters.order, limiters.cardOrder, games.order);
   // specs/guest-app/guest-app-home-automation.md rules 17-22 — the « Domotique » page, a stay session only.
   const homeRoute = [limiters.read, guestSession.requireSession, requireModule('home', controller.shownKeysOf), guestSession.requireStayGuest];
   router.get('/home', ...homeRoute, home.read);

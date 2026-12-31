@@ -16,6 +16,7 @@ const NAMES = [
   'guest_estate_map_v1',
   'guest_app_views_v1',
   'guest_ev_charge_request_v1',
+  'guest_game_library_v1',
 ];
 
 test('the migrations are the published ones, in order', () => {

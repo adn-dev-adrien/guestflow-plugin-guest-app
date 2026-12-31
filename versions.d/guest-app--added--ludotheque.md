@@ -1,0 +1,4 @@
+- « Ludothèque » dans l’appli séjour : les jeux à emprunter ou à jouer en ligne, réservables pendant le séjour, gratuits ou payants (carte ou note).
+- Le Tableau de bord suit les jeux à remettre et ceux chez les clients, avec une notification à chaque demande.
+- Le sas de départ demande si chaque jeu est rendu et propose son prix de remplacement.
+- Les jeux se règlent dans le Studio (Établissement › Ludothèque), avec import et export d’une archive .zip.

@@ -18,9 +18,10 @@ const demoLink = require('./demoLink');
 const posters = require('./posters');
 const bedPlan = require('./bedPlan');
 const estateMap = require('./estateMap');
+const games = require('./games');
 
 const HANDLERS = Object.freeze([
-  ...Object.values(simple), rows, moduleList, hours.weeklyHours, hours.dateExceptions, media.media, media.mediaLibrary, booklet, shopItems, homeBlocks, places, demoLink, posters, bedPlan, estateMap,
+  ...Object.values(simple), rows, moduleList, hours.weeklyHours, hours.dateExceptions, media.media, media.mediaLibrary, booklet, shopItems, homeBlocks, places, demoLink, posters, bedPlan, estateMap, games,
 ]);
 
 const byType = new Map(HANDLERS.map((h) => [h.type, h]));

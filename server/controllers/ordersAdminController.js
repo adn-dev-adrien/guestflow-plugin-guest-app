@@ -14,6 +14,7 @@ const labels = require('../orderLabels');
 const { stayLodgingName } = require('../stayNaming');
 const { parisDate } = require('../currentStay');
 const { outsideStay } = require('../serviceHours');
+const { isGameOrder } = require('../models/ordersModel');
 
 const { checkPlanningRange } = sdk.coreModule('planningDateRange');
 const { wallClockToDate } = sdk.coreModule('stayWindow');
@@ -51,7 +52,7 @@ const addDays = (ymd, days) => new Date(Date.parse(`${ymd}T12:00:00Z`) + days * 
 const coreGivenBack = (order) => sdk.coreModule('refundGivenBack').refGivenBack(order.reservationId, `order:${Number(order.id)}:`);
 
 function buildOrdersAdminController({
-  orders, stays, lodgings, now, givenBack = coreGivenBack, bookingOf = () => null, settleGoneSessions = () => [],
+  orders, stays, lodgings, now, givenBack = coreGivenBack, bookingOf = () => null, settleGoneSessions = () => [], waitsHandOver = () => false,
 }) {
   const lodgingNames = new Map();
   const lodgingName = (propertyId) => {
@@ -77,6 +78,8 @@ function buildOrdersAdminController({
       return STAFF_STATUS.cancelled;
     }
     if (gone && standing) return STAY_CANCELLED_LABEL;
+    // A game is handed over from the home's « Ludothèque » line, never delivered from here.
+    if (isGameOrder(order) && standing) return waitsHandOver(order.id) ? 'À remettre' : 'Confirmée';
     return order.status === 'delivered' ? doneLabel(order) : (STAFF_STATUS[order.status] || order.status);
   }
 
@@ -125,7 +128,7 @@ function buildOrdersAdminController({
       ...(outside ? { outsideStay: true, outsideStayLabel: session ? 'Hors séance : à replanifier' : OUTSIDE_STAY_LABEL } : {}),
       total: order.total,
       totalLabel: labels.priceLabel(order.total),
-      canMarkDelivered: standing && !gone,
+      canMarkDelivered: standing && !gone && !isGameOrder(order),
       // specs/sas/arrival-sas-rework.md rule 11 — the operator cancels any standing order; a card one is cancelled without refund.
       // An order of « Mon bain » is changed on the fiche « Passage », where its lines are the booking's own.
       // An order of a session still on the planning is changed on its fiche; one whose booking is gone has no fiche left, so the staff can withdraw it.

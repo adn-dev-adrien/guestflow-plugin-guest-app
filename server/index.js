@@ -37,10 +37,14 @@ const createEstateCardsModel = require('./models/estateCardsModel');
 const createNotePaymentsModel = require('./models/notePaymentsModel');
 const createEvChargesModel = require('./models/evChargesModel');
 const createViewsModel = require('./models/viewsModel');
+const createGamesModel = require('./models/gamesModel');
+const { createGameLoans, PUSH_CHANNEL: GAMES_PUSH_CHANNEL } = require('./gameLoans');
+const { buildGamesController } = require('./controllers/gamesController');
 const { buildUsageController } = require('./controllers/usageController');
 const { alertPush } = require('./stock');
 const mediaFiles = require('./media');
 const { parisDate } = require('./currentStay');
+const { hasArrived } = require('./residence');
 const { createEvCharging, priceCentsOf, lockedSettingRefusal } = require('./evCharging');
 const { createEvSessions, PUSH_CHANNEL: EV_PUSH_CHANNEL } = require('./evSessions');
 const { EV_CHARGE_ACTIVE } = require('./evCharging');
@@ -212,10 +216,18 @@ function buildGuestApi({
   const placesModel = once(() => createPlacesModel(db()));
   const estateCards = once(() => createEstateCardsModel(db()));
   const onlineEstateCards = () => estateCards().countPublished();
+  const gamesModel = once(() => createGamesModel(db()));
+  const onlineGames = () => gamesModel().countPublished();
   const notePayments = once(() => createNotePaymentsModel(db()));
   const evCharges = once(() => createEvChargesModel(db()));
   const views = once(() => createViewsModel(db()));
   const fulfilment = () => settings.fulfilmentOf((key) => settingsStore().get(key));
+
+  // specs/guest-app/guest-app-game-library.md — who holds which game, and what it moves on the stay's note.
+  const gameLoans = once(() => createGameLoans({
+    games: gamesModel, stays, orders, stayLines, sale, now, addHistory, limit: () => Number(settingsStore().get('gamesPerStay')) || null,
+    transaction: (run) => db().transaction(run)(),
+  }));
 
   /** Rule 37quater — the low / out pushes a move of the stock made due, each once until the next restock. Best effort. */
   function alertStock(keys) {
@@ -264,6 +276,7 @@ function buildGuestApi({
     const stay = stays().byId(reservationId);
     if (stay && stay.kind === 'reservation') return [];
     const moved = orders().cancelForStay(reservationId, { now: now() });
+    gameLoans().stayGone(reservationId, moved);
     reconcileStock(reservationId);
     return moved;
   }
@@ -285,13 +298,10 @@ function buildGuestApi({
   };
   const evResidents = () => {
     const at = now();
-    const today = parisDate(at);
-    const { computeWindow } = sdk.coreModule('stayWindow');
-    return stays().inResidence(today).flatMap((stay) => {
+    return stays().inResidence(parisDate(at)).flatMap((stay) => {
       const lodging = lodgings().findEnabled(stay.propertyId);
       if (!lodging || !stayModules.readModules(lodging.modules).find((m) => m.key === 'evCharging').on) return [];
-      const window = computeWindow(stay);
-      if (!stay.arrivalSasDoneAt && !(window && window.checkIn <= at)) return [];
+      if (!hasArrived(stay, at)) return [];
       return [{ reservationId: stay.id, guestName: [stay.clientFirstName, stay.clientLastName].filter(Boolean).join(' '), lodgingName: lodging.name }];
     });
   };
@@ -421,6 +431,7 @@ function buildGuestApi({
     shareUrl: (stayId) => { const host = guestHost(); return host ? stayLinkUrl(host, stayLinks().ensure(stayId, now()).token) : null; },
     publishedPlaces: places.publishedCount,
     onlineEstateCards,
+    onlineGames,
     ...(readGateUrl ? { readGateUrl } : {}),
     ...(readGateStart ? { readGateStart } : {}),
   });
@@ -443,6 +454,7 @@ function buildGuestApi({
   }
   const arrivalOrders = buildArrivalOrdersController({
     db, orders, stays, stayLines, shop, stock, alertStock, sale, now, bookingOf: (bookingId) => { const offer = bookingAccess(); return offer ? offer.sessionOf(bookingId) : null; },
+    gameOrderCancelled: (orderId) => gameLoans().orderCancelled(orderId),
   });
   const links = buildStayLinksController({
     stayLinks, stays, lodgings, sessions, guestHost, now, appName,
@@ -451,7 +463,11 @@ function buildGuestApi({
   const stayCode = buildStayCodeController({ resolver: stayCodeResolver, links, log });
   const orderBook = buildOrdersController({
     db, orders, stays, lodgings, shop, scheduler, serviceHours, sale, payments, push, maxOrderTotal, guestHost, now, stock, alertStock, fulfilment, translator,
-    demoPricing, demoOrders, arrivalTime: () => arrivalTime, party: () => party,
+    demoPricing, demoOrders, arrivalTime: () => arrivalTime, party: () => party, gameLoans, gameNotice: (order) => games.paidNotice(order),
+  });
+  const games = buildGamesController({
+    loans: gameLoans, games: gamesModel, media, stays, lodgings, orders, settingsStore, collectionOf: shop.collectionOf, payments, push, guestHost, uploadsDir,
+    transaction: (run) => db().transaction(run)(), demoOrders, replay: (res, order) => orderBook.replay(res, order), now,
   });
   // specs/sas/arrival-sas-rework.md rules 14, 30-34 — « Ma note » and « Régler ma note »: the card link is the order book's own money path.
   const note = buildNoteController({
@@ -501,14 +517,14 @@ function buildGuestApi({
       lodgings, bathSpaces, subjectValues, booklet, media, items, homeBlocks, serviceHours,
     },
     controllers: {
-      studio: studioController, studioSettings: studioSettingsController, items: itemsController, home, places, lodgings: lodgingsController, estate,
+      studio: studioController, studioSettings: studioSettingsController, items: itemsController, home, places, lodgings: lodgingsController, estate, games,
     },
     // The inputs of a module's prerequisite (rule 20): the very facts `/me` and « Mon bain » judge, here on the draft's values.
     factsOf: (kind, id, values) => (kind === 'session'
       ? bath.factsOf({ resourceId: Number(id), contacts: establishmentFacts.guestContactsOf(db()) }, now())
       : controller.factsOf({ propertyId: Number(id), wifi: values.wifi || {}, contacts: establishmentFacts.guestContactsOf(db()) })),
   });
-  const ordersAdmin = buildOrdersAdminController({ orders, stays, lodgings, now, settleGoneSessions: cancelOrdersOfGoneSessions, bookingOf: (bookingId) => { const offer = bookingAccess(); return offer ? offer.sessionOf(bookingId) : null; } });
+  const ordersAdmin = buildOrdersAdminController({ orders, stays, lodgings, now, settleGoneSessions: cancelOrdersOfGoneSessions, waitsHandOver: (orderId) => gameLoans().waitsHandOver(orderId), bookingOf: (bookingId) => { const offer = bookingAccess(); return offer ? offer.sessionOf(bookingId) : null; } });
   // specs/guest-app/guest-app-usage.md — the views of the app, their report and the daily detach.
   const usage = buildUsageController({
     views, stays, stayLinks, lodgings, bathSpaces, booklet, estateCards, places: placesModel, items, bookingAccess, settingsStore, now,
@@ -523,7 +539,7 @@ function buildGuestApi({
     publicRouter: buildPublicRouter({
       controller, shop, orders: orderBook, arrivalTime, booklet: buildBookletController({ resolver, guestSession, lodgings }), guestSession, limiters, appName,
       manifestModules: () => lodgings().listEnabled().flatMap((l) => stayModules.readModules(l.modules).filter((m) => m.on).map((m) => m.key)),
-      home, places, note, bath, arrivalSignal, babyBed, bedPlan: bedPlanRoutes, party, stayCode, evCharge, estate, usage,
+      home, places, note, bath, arrivalSignal, babyBed, bedPlan: bedPlanRoutes, party, stayCode, evCharge, estate, usage, games,
     }),
     adminRouter: buildAdminRouter({
       lodgings: lodgingsController,
@@ -534,9 +550,12 @@ function buildGuestApi({
       bathAdmin,
       stayLinks: links,
       orders: { ...ordersAdmin, amend: arrivalOrders.amend, cancel: arrivalOrders.cancel },
-      home, places, arrivalTime, arrivalSignal, bedPlan: bedPlanRoutes, evCharge, estate, usage,
+      home, places, arrivalTime, arrivalSignal, bedPlan: bedPlanRoutes, evCharge, estate, usage, games,
       subjects: buildStudioSubjectsController({ engine: studioEngine }),
     }),
+    // specs/guest-app/guest-app-game-library.md rules 22-23 — the departure SAS step and its guard.
+    gameSasView: games.sasView,
+    gameDepartureRefusal: games.departureRefusal,
     // specs/guest-app/guest-app-home-automation.md rule 4 — what the house is asked to send.
     homeSelection: () => {
       const pairs = new Map([...home.selection(), ...evCharging().selection()].map((p) => [`${p.equipmentId}\u0000${p.alias}`, p]));
@@ -608,6 +627,8 @@ function register(ctx) {
   ctx.pushChannel({ key: bedPlanWords.PUSH_CHANNEL, label: 'Voyageurs et couchages' });
   // specs/guest-app/guest-app-ev-charging.md rule 13b — a charge starting while a guest is the payer.
   ctx.pushChannel({ key: EV_PUSH_CHANNEL, label: 'Recharge VE' });
+  // specs/guest-app/guest-app-game-library.md rule 18 — every request of a guest for a game.
+  ctx.pushChannel({ key: GAMES_PUSH_CHANNEL, label: 'Ludothèque' });
 
   // Rule 58 — a stored guest host equal to GuestFlow's own address is ignored: no link, no QR, no app on it.
   const guestHost = () => settings.effectiveGuestHost(ctx.settings.get('guestHost'), corePublicUrl());
@@ -719,17 +740,26 @@ function register(ctx) {
     { method: 'GET', re: /^\/guest-app\/ev-charging$/ },
     { method: 'PUT', re: /^\/guest-app\/ev-charging\/payer$/ },
     { method: 'POST', re: /^\/guest-app\/ev-charging\/answer$/ },
+    // specs/guest-app/guest-app-game-library.md rules 15, 40 — the loans are the reception's too; « Retirer du stock », the Studio and the recipe are not.
+    { method: 'GET', re: /^\/guest-app\/game-loans$/ },
+    { method: 'POST', re: /^\/guest-app\/game-loans$/ },
+    { method: 'POST', re: /^\/guest-app\/game-loans\/\d+\/(hand|return|missing|cancel|undo)$/ },
   ]);
   // Rule 9bis (a) — the SAS « Portail » step becomes « Mon séjour » while this stay has a link to show; rule 71 — the
   // « Commandes Mon séjour » step lists the orders taken before the arrival, when there are some.
   ctx.sasData((reservationId) => {
     const ordersAtArrival = api.ordersAtArrival(reservationId);
     const evCharge = api.evSasView(reservationId);
-    return { available: api.stayLinkAvailable(reservationId), ...(ordersAtArrival ? { ordersAtArrival } : {}), ...(evCharge ? { evCharge } : {}) };
+    return {
+      available: api.stayLinkAvailable(reservationId), ...(ordersAtArrival ? { ordersAtArrival } : {}), ...(evCharge ? { evCharge } : {}), games: api.gameSasView(reservationId),
+    };
   });
   // Rule 12 — the departure SAS cannot be committed while the stay is the payer of the socket.
   ctx.sasCommit({
     step: 'ev-charge', validate: () => ({ ok: true }), complementItems: () => [], write: () => {}, validateDeparture: api.evDepartureRefusal,
+  });
+  ctx.sasCommit({
+    step: 'games', validate: () => ({ ok: true }), complementItems: () => [], write: () => {}, validateDeparture: api.gameDepartureRefusal,
   });
   // Rule 9bis (b) — the reminder e-mails' « Lien Mon séjour », declared by this plugin (emailContext.js).
   ctx.emailContext({
@@ -814,6 +844,8 @@ function register(ctx) {
       if (pages) lines.push({ label: pages > 1 ? `${pages} pages de livret` : '1 page de livret', count: pages });
       const cards = count('guest_estate_cards');
       if (cards) lines.push({ label: cards > 1 ? `${cards} fiches du domaine` : '1 fiche du domaine', count: cards });
+      const gameCount = count('guest_games');
+      if (gameCount) lines.push({ label: gameCount > 1 ? `${gameCount} jeux` : '1 jeu', count: gameCount });
       const mediaCount = (kind) => db.prepare('SELECT COUNT(*) AS n FROM guest_media WHERE kind = ?').get(kind).n;
       const photos = mediaCount('image');
       if (photos) lines.push({ label: photos > 1 ? `${photos} photos` : '1 photo', count: photos });

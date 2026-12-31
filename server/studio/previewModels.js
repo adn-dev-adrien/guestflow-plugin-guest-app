@@ -1,5 +1,5 @@
 /**
- * The five preview models (specs/guest-app/guest-app-studio-subject-interface.md rules 19-22): what GuestFlow answers to the Studio for the draft of a screen — information,
+ * The preview models (specs/guest-app/guest-app-studio-subject-interface.md rules 19-22): what GuestFlow answers to the Studio for the draft of a screen — information,
  * never markup. The Studio draws them with the guest app's own components.
  *
  *   home      `{ kind, appName, brand, hero, eyebrow, greeting, card: { kind, …sample }, tiles: [{ key, label, icon, external }], tabs, activeTab, emptyLabel, caption }`
@@ -7,6 +7,7 @@
  *   shop      `{ kind, title, categories: [{ name, items }], tabs, activeTab, emptyLabel, caption }`
  *   smartHome `{ kind, title, eyebrow, hero, data, tabs, activeTab, caption }`
  *   bedPlan   `{ kind, data, emptyLabel, tabs, activeTab, caption }` (`data`: `GET /beds` on the draft's plan, null when it has no bed)
+ *   games     `{ kind, ...the body of GET /games }` on the draft's library
  *
  * The tiles are the guests' tiles (rule 20): the very functions `/me` uses — `tileEntries` for a stay, `shownModules` for a session — on the draft's modules and the subject's facts.
  */
@@ -100,6 +101,9 @@ function createPreviewModels({
       countdown: { label: countdownLabel(countdownSeconds, lang), seconds: countdownSeconds },
     };
   }
+
+  /** specs/guest-app/guest-app-game-library.md rule 25 — `GET /games` on the draft, drafts included: `{ kind: 'games', ...that body }`. */
+  const games = (frame, lang) => ({ kind: 'games', ...controllers.games.previewBody(frame.draft, frame.stored, langOf(lang)) });
 
   /** rules 19-22 — the home of the place on the draft's `effective` values. */
   function home(frame, effective, lang) {
@@ -246,7 +250,7 @@ function createPreviewModels({
   }
 
   return {
-    bedPlan, home, page, shop, smartHome,
+    bedPlan, games, home, page, shop, smartHome,
   };
 }
 
