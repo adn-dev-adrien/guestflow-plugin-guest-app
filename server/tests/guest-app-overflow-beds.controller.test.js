@@ -59,6 +59,16 @@ test('rule 37 — the tab shows the overflow lodging\'s plan for its persons; va
   assert.equal((await get(ctx)).body.data.assignment.beds.an1, 2);
 }));
 
+test('rule 26 — the overflow lodging\'s plan rings the staff with its own name and fiche; the same again rings nothing', () => withLinked(2, async (ctx) => {
+  await put(ctx, { an1: 2 });
+  await put(ctx, { an1: 2 });
+  await fx.flush();
+  const pushes = ctx.pushes.filter((p) => p.payload.title.startsWith('Couchages'));
+  assert.equal(pushes.length, 1);
+  assert.match(pushes[0].payload.body, /^Annexe Granja · du .+ au .+\nLits : Chambre \(lit double ×2\)$/);
+  assert.equal(pushes[0].payload.url, `/reservations/${ctx.linkedId}`);
+}));
+
 test('rule 37 — one person at the overflow lodging may sleep alone in the double', () => withLinked(1, async (ctx) => {
   assert.equal((await get(ctx)).body.data.doubleHoldsOne, true, 'the tab lets the editor tap the double for one');
   const saved = await put(ctx, { an1: 1 });

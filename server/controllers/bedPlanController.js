@@ -8,7 +8,7 @@
  *   GET  /api/guest-app/reservations/:id/beds   → { beds: { lines, message, validatedAt, stale } | null }  the fiche's read-only block (rule 30)
  *
  * The page is offered when the lodging has a bed plan and the stay carries a bed linen option (rule 13). The client only draws and holds a draft; this controller judges the
- * assignment, derives the counters the fiche stores (`reservations.setBedsFromPlan`) and tells the staff once a message is new. A demo stay answers from the demo and writes nothing.
+ * assignment, derives the counters the fiche stores (`reservations.setBedsFromPlan`) and tells the staff of a plan new or changed. A demo stay answers from the demo and writes nothing.
  */
 
 const sdk = require('../../sdk');
@@ -127,12 +127,13 @@ function buildBedPlanController({
     return publicHttp.ok(res, bedPlan.suggest(ctx.plan, ctx.travellers, ctx.babyBeds, body));
   }
 
-  /** Rule 26 — the staff's push of a message new or changed, once the rows are written. Best effort: a failure never reaches the guest. */
-  function tellMessage(ctx, message) {
+  /** Rule 26 — the staff's push of a plan new or changed, once the rows are written. Best effort: a failure never reaches the guest. */
+  function tellStaff({ stay, plan }, before, after) {
     Promise.resolve()
       .then(() => {
-        const lodging = change().stayName(ctx.stay.id, 'fr') || (lodgings().get(ctx.stay.propertyId) || {}).name || '';
-        return push().sendToPref(words.PUSH_CHANNEL, { ...words.pushOf({ lodging, message }), url: `/reservations/${ctx.stay.id}` });
+        const lodging = change().stayName(stay.id, 'fr') || (lodgings().get(stay.propertyId) || {}).name || '';
+        const payload = words.pushOf({ stay, lodging, plan, before, after });
+        return payload && push().sendToPref(words.PUSH_CHANNEL, payload);
       })
       .catch(() => {});
   }
@@ -179,7 +180,7 @@ function buildBedPlanController({
       if (err !== ROLLBACK) throw err;
       return fail(res, refusal(409, 'BEDS_NOT_OFFERED', 'bedsNotOffered'));
     }
-    if (message && (!before || before.message !== message)) tellMessage(ctx, message);
+    tellStaff(ctx, before, assignment);
     return publicHttp.ok(res, answer);
   }
 

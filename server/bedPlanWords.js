@@ -3,7 +3,8 @@
  * lines of the fiche and the staff's push. Pure.
  */
 
-const { lastOpenDay } = require('./bedPlan');
+const { bedsOf, lastOpenDay, planHash, roomsOf: planRooms } = require('./bedPlan');
+const { dayLabel: shortDay } = require('./orderLabels');
 
 const PUSH_CHANNEL = 'guest-party';
 
@@ -84,8 +85,24 @@ const frozenSentence = (startDate, lang = 'fr') => {
 
 const notice = (lang = 'fr') => (lang === 'en' ? 'Saved: the beds will be made that way.' : 'C’est noté : les lits seront faits ainsi à votre arrivée.');
 
-/** Rule 26 — the staff's push of a message new or changed (French, like every push). */
-const pushOf = ({ lodging, message }) => ({ title: 'Voyageurs et couchages', body: `${lodging} · couchages : « ${message} »` });
+/**
+ * Rule 26 — the staff's push of a validated plan, laid out like « Achat boutique » (French, like every push): the guest, the lodging and its dates, who sleeps where, the message.
+ * Null when nothing the staff reads moved since `before` (the assignment stored until then, or null); one made on another plan always moved.
+ */
+function pushOf({ stay, lodging, plan, before, after }) {
+  const told = ({ beds, cots, message }) => [
+    `Lits : ${lines({ rooms: planRooms(plan), beds: bedsOf(plan), occ: beds, cots }).map((l) => `${l.room} (${l.text})`).join(', ')}`,
+    message && `Message : « ${message} »`,
+  ].filter(Boolean).join('\n');
+  const text = told(after);
+  if (before && before.planHash === planHash(plan) && told(before) === text) return null;
+  const name = [stay.clientFirstName, stay.clientLastName].filter(Boolean).join(' ');
+  return {
+    title: ['Couchages', name].filter(Boolean).join(' — '),
+    body: `${lodging} · du ${shortDay(stay.startDate)} au ${shortDay(stay.endDate)}\n${text}`,
+    url: `/reservations/${stay.id}`,
+  };
+}
 
 module.exports = {
   PUSH_CHANNEL, bedLabel, card, cotsSurplus, frozenSentence, lines, notice, pushOf, untilHint,
