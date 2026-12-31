@@ -179,14 +179,21 @@ export default function GamesField({
   field, value, onChange, error, errors = {}, ctx,
 }) {
   const { library } = useContext(MediaContext);
-  const games = value || [];
+  // A game removed stays in the draft, last and marked, until the save: the server removes only what is marked.
+  const all = value || [];
+  const games = all.filter((g) => !g.removed);
   const latest = useRef(games);
   latest.current = games;
   // A value this field did not write (cancel, save, import) restarts the inputs that keep the text as typed.
   const written = useRef(value);
   const generation = useRef(0);
   if (written.current !== value) { written.current = value; generation.current += 1; }
-  const write = (next) => { written.current = next; latest.current = next; onChange(next); };
+  const write = (next, gone = all.filter((g) => g.removed)) => {
+    const draft = [...next, ...gone];
+    written.current = draft;
+    latest.current = next;
+    onChange(draft);
+  };
 
   // The open game is followed by identity; a game just saved gets its id, and is then found at its place.
   const [open, setOpen] = useState(null);
@@ -239,7 +246,7 @@ export default function GamesField({
   };
   const remove = () => {
     setRemoving(false);
-    write(latest.current.filter((g) => g !== game));
+    write(latest.current.filter((g) => g !== game), [...all.filter((g) => g.removed), ...(game.id === null ? [] : [{ ...game, removed: true }])]);
     setOpen(null);
   };
   const importRecipe = async (archive) => {

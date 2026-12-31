@@ -59,15 +59,21 @@ withStudio('upload, save, reorder and remove; a lent game keeps its copies and s
   ctx.db.prepare("INSERT INTO guest_game_loans (gameId, reservationId, status, outAt) VALUES (?, 999, 'out', '2099-01-01T10:00:00Z')").run(stored[0].id);
   const fewer = await ctx.put(...SCREEN, { games: [{ ...stored[0], copies: 0 }, stored[1]] });
   assert.ok(fewer.body.errors['games.0.copies'], JSON.stringify(fewer.body));
-  const gone = await ctx.put(...SCREEN, { games: [stored[1]] });
+  const gone = await ctx.put(...SCREEN, { games: [stored[1], { ...stored[0], removed: true }] });
   assert.match(gone.body.errors.games, /Dixit/);
+
+  // A game imported while the screen was open is not in the list saved: kept, last. Only a marked one goes.
+  const others = await ctx.put(...SCREEN, { games: [stored[1]] });
+  assert.deepEqual(ctx.fieldOf(others.body.screen, 'games').value.map((g) => g.name.fr), ['Molkky', 'Dixit']);
+  const removed = await ctx.put(...SCREEN, { games: [stored[0], { ...stored[1], removed: true }] });
+  assert.deepEqual(ctx.fieldOf(removed.body.screen, 'games').value.map((g) => g.name.fr), ['Dixit']);
 });
 
 withStudio('rule 25: the preview is GET /games on the draft, a half-typed game left out', async (ctx) => {
   const out = await ctx.preview(...SCREEN, { games: [draft(), draft({ name: { fr: '' } })], gamesPerStay: 2, gamesPickupPlace: 'Dans la grange' });
   assert.equal(out.status, 200, JSON.stringify(out.body));
   const { model } = out.body;
-  assert.deepEqual(Object.keys(model), ['kind', 'pickupPlace', 'canOrder', 'closedLabel', 'limitLabel', 'cardAvailable', 'games', 'mine']);
+  assert.deepEqual(Object.keys(model), ['kind', 'tabs', 'pickupPlace', 'canOrder', 'closedLabel', 'limitLabel', 'cardAvailable', 'games', 'mine']);
   assert.deepEqual([model.kind, model.pickupPlace, model.canOrder, model.mine, model.games.length, model.games[0].action], ['games', 'Dans la grange', true, [], 1, 'reserve']);
   assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM guest_games').get().n, 0);
 });

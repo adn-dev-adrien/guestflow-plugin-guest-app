@@ -36,7 +36,7 @@ const CLIENT_KEY = /^[A-Za-z0-9._:-]{8,100}$/;
 const ACTIONS = Object.freeze(['hand', 'return', 'missing', 'cancel', 'undo', 'scrap']);
 const PICKUP_DEFAULT = Object.freeze({ fr: 'Au bâtiment d’accueil', en: 'At the reception building' });
 // The Studio sends these back with a game; none of them is written from it.
-const READ_ONLY = Object.freeze(['key', 'id', 'published', 'media', 'freeLabel', 'committed', 'statusLabel']);
+const READ_ONLY = Object.freeze(['key', 'removed', 'id', 'published', 'media', 'freeLabel', 'committed', 'statusLabel']);
 const DONE = Object.freeze({
   hand: (name) => `${name} remis.`,
   return: (name) => `${name} rendu.`,
@@ -92,7 +92,10 @@ function buildGamesController({
 
   const lodgingName = (stay) => (stay ? (lodgings().get(stay.propertyId) || {}).name || '' : '');
   const limitOf = (value) => Number(value) || null;
-  const pickupOf = (value, lang) => String(value || '').trim() || PICKUP_DEFAULT[lang] || PICKUP_DEFAULT.fr;
+  const pickupOf = (value, lang) => {
+    const place = String(value || '').trim();
+    return place && place !== PICKUP_DEFAULT.fr ? place : (PICKUP_DEFAULT[lang] || PICKUP_DEFAULT.fr);
+  };
   const thumbOf = (game, mediaOf) => {
     const cover = game && game.mediaIds.length ? mediaOf(game.mediaIds[0], 'fr') : null;
     return cover ? cover.url : null;
@@ -243,7 +246,7 @@ function buildGamesController({
     const setting = (key) => (Object.prototype.hasOwnProperty.call(draft, key) ? draft[key] : stored[key]);
     const entries = Array.isArray(draft.games) ? draft.games : studioValue();
     const shown = entries.map((entry, index) => {
-      if (!isObject(entry)) return null;
+      if (!isObject(entry) || entry.removed) return null;
       const { game } = validateGame(Object.fromEntries(Object.entries(entry).filter(([key]) => !READ_ONLY.includes(key))));
       return game ? { ...game, id: entry.id || -(index + 1) } : null;
     }).filter(Boolean);
@@ -535,6 +538,11 @@ function buildGamesController({
       const id = entry.id ?? null;
       if (id !== null && (!current.has(id) || seen.has(id))) refuse('name', 'La liste a changé : rechargez l’écran.');
       seen.add(id);
+      if (entry.removed === true && id !== null) {
+        const gone = current.get(id);
+        if (gone && committedOf(id, held)) errors[''] = `« ${gone.name.fr} » est réservé ou chez un client : il ne peut pas être supprimé.`;
+        return { id, removed: true };
+      }
       const verdict = validateGame(Object.fromEntries(Object.entries(entry).filter(([key]) => !READ_ONLY.includes(key))));
       (verdict.errors || []).forEach(({ field, message }) => refuse(field, message));
       if (!verdict.game) return null;
@@ -546,21 +554,19 @@ function buildGamesController({
       if (published) onlineRefusals(verdict.game).forEach(({ field, message }) => refuse(field, message));
       return { id, published, game: verdict.game };
     });
-    // shortcut: a game added elsewhere while the screen was open (an import) is removed by this save, give the list a version if two people edit it.
-    const lent = [...current.values()].find((g) => !seen.has(g.id) && committedOf(g.id, held));
-    if (lent) errors[''] = `« ${lent.name.fr} » est réservé ou chez un client : il ne peut pas être supprimé.`;
     return Object.keys(errors).length ? { errors } : { games: checked };
   }
 
   function studioSave(list) {
     const at = now();
-    const ids = list.map(({ id, published, game }) => {
+    list.filter((entry) => entry.removed).forEach(({ id }) => games().remove(id));
+    const ids = list.filter((entry) => !entry.removed).map(({ id, published, game }) => {
       const stored = id === null ? games().insert(game, { now: at }) : games().update(id, game, { now: at });
       games().setPublished(stored.id, published);
       return stored.id;
     });
-    games().all().filter((g) => !ids.includes(g.id)).forEach((g) => games().remove(g.id));
-    games().setOrder(ids);
+    // A game imported while the screen was open is not in the list: it is kept, after the others.
+    games().setOrder([...ids, ...games().all().map((g) => g.id).filter((id) => !ids.includes(id))]);
   }
 
   async function importRecipe(req, res, next) {

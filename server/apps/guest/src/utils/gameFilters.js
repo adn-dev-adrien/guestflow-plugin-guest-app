@@ -19,6 +19,7 @@ export const kindsOf = (games) => Object.keys(KINDS).filter((kind) => kind === '
 // The last age, 14, means « 14 and over »: every game without a maximum below it.
 const fitsAge = (g, age) => age === null || ((age === 14 || g.minAge <= age) && (g.maxAge === null || g.maxAge >= age));
 
+// Likewise the last number of players, 6, means « 6 and more ».
 export const filterGames = (games, { age, players, kind }) => games.filter((g) => fitsAge(g, age)
-  && (players === null || (g.minPlayers <= players && g.maxPlayers >= players))
+  && (players === null || ((players === 6 || g.minPlayers <= players) && g.maxPlayers >= players))
   && KINDS[kind](g));

@@ -32,7 +32,8 @@ it('removes a game after a confirmation', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Retirer ce jeu' }));
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retirer' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer' }));
-  expect(sent()).toEqual([]);
+  expect(screen.queryByText('Les petits chevaux')).toBeNull();
+  expect(sent()).toEqual([expect.objectContaining({ removed: true })]);
 });
 
 it('cannot remove a game with a copy out', async () => {

@@ -7,7 +7,7 @@
  *   shop      `{ kind, title, categories: [{ name, items }], tabs, activeTab, emptyLabel, caption }`
  *   smartHome `{ kind, title, eyebrow, hero, data, tabs, activeTab, caption }`
  *   bedPlan   `{ kind, data, emptyLabel, tabs, activeTab, caption }` (`data`: `GET /beds` on the draft's plan, null when it has no bed)
- *   games     `{ kind, ...the body of GET /games }` on the draft's library
+ *   games     `{ kind, tabs, ...the body of GET /games }` on the draft's library
  *
  * The tiles are the guests' tiles (rule 20): the very functions `/me` uses — `tileEntries` for a stay, `shownModules` for a session — on the draft's modules and the subject's facts.
  */
@@ -102,8 +102,8 @@ function createPreviewModels({
     };
   }
 
-  /** specs/guest-app/guest-app-game-library.md rule 25 — `GET /games` on the draft, drafts included: `{ kind: 'games', ...that body }`. */
-  const games = (frame, lang) => ({ kind: 'games', ...controllers.games.previewBody(frame.draft, frame.stored, langOf(lang)) });
+  /** specs/guest-app/guest-app-game-library.md rule 25 — `GET /games` on the draft, drafts included: `{ kind: 'games', tabs: [], ...that body }`. */
+  const games = (frame, lang) => ({ kind: 'games', tabs: [], ...controllers.games.previewBody(frame.draft, frame.stored, langOf(lang)) });
 
   /** rules 19-22 — the home of the place on the draft's `effective` values. */
   function home(frame, effective, lang) {

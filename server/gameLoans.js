@@ -142,12 +142,12 @@ function createGameLoans({
   });
 
   /** Rules 34-35 — what an order of a paid game is judged on, whatever pays it. */
-  function judgeOrder(reservationId, gameId, at, { priced = true } = {}) {
+  function judgeOrder(reservationId, gameId, at, { settled = false } = {}) {
     if (!resident(stayOf(reservationId), at)) throw new GameRefusal('NOT_IN_RESIDENCE');
     const game = offeredGame(gameId);
-    if (priced && !game.priceCents) throw new GameRefusal('GAME_FREE');
+    if (!settled && !game.priceCents) throw new GameRefusal('GAME_FREE');
     if (coveringOf(reservationId, game.id) || heldBy(reservationId, game.id, at)) throw new GameRefusal('GAME_ALREADY_YOURS');
-    if (game.copies > 0) judgeStock(game, reservationId, at);
+    if (game.copies > 0) judgeStock(game, reservationId, at, { bounded: !settled });
     if (!noteOpen(reservationId, at)) throw new GameRefusal('SHOP_CLOSED');
     return game;
   }
@@ -172,8 +172,8 @@ function createGameLoans({
     const line = order.lines[0];
     let game;
     try {
-      // Rule 39 — a price changed or removed since the order was taken changes nothing.
-      game = { ...judgeOrder(reservationId, line.id, at, { priced: false }), priceCents: Math.round(Number(order.total) * 100) };
+      // Rule 39 — a price changed or removed since the order was taken changes nothing; money already taken is not refused for the limit either.
+      game = { ...judgeOrder(reservationId, line.id, at, { settled: true }), priceCents: Math.round(Number(order.total) * 100) };
     } catch (err) {
       if (!(err instanceof GameRefusal)) throw err;
       return { conflict: err.code === 'GAME_TAKEN' ? 'dernier exemplaire parti avant le paiement, commande non honorée' : 'jeu plus disponible, commande non honorée' };
