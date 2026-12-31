@@ -6,9 +6,15 @@
  * value: `[{ key, on, label, labelEn, hint, icon, locked, tile, warning }]` in order; the Studio sends back `[{ key, on }]` in order.
  */
 
+const stayModules = require('../../modules');
 const { textOf } = require('../util');
 
-const offeredOf = (def, frame) => frame.subject.modules.offered;
+// specs/guest-app/guest-app-prepare-stay.md rule 12 — the lodging's declaration is GuestFlow's and names no module newer than it: the plugin
+// offers its own card wherever a lodging is offered « Venir au domaine ».
+const offeredOf = (def, frame) => {
+  const { offered } = frame.subject.modules;
+  return def.catalogue === stayModules && offered.includes('comeToEstate') && !offered.includes('prepareStay') ? [...offered, 'prepareStay'] : offered;
+};
 
 module.exports = {
   type: 'moduleList',

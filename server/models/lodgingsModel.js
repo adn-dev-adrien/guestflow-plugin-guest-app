@@ -85,6 +85,9 @@ function createLodgingsModel(db) {
   /** specs/guest-app/guest-app-party-and-beds.md rule 11 — the lodging's bed plan (`{ floors }`), or null while none is declared. */
   const bedPlanOf = (propertyId) => valuesOf(propertyId).bedPlan || null;
 
+  /** specs/guest-app/guest-app-prepare-stay.md §5 — the values of the Studio's « Avant l'arrivée », `{}` while none is saved. */
+  const prepareStayOf = (propertyId) => valuesOf(propertyId).prepareStay || {};
+
   /** The Studio's two fields of rule 32, as stored. */
   const overflowValuesOf = (propertyId) => {
     const values = valuesOf(propertyId);
@@ -147,6 +150,7 @@ function createLodgingsModel(db) {
         heroMediaId: has('heroMediaId') ? patch.heroMediaId : (stored.heroMediaId ?? null),
         modules: has('modules') ? patch.modules : (stored.modules ?? null),
         ...(has('bedPlan') ? { bedPlan: patch.bedPlan } : {}),
+        ...(has('prepareStay') ? { prepareStay: { ...stored.prepareStay, ...patch.prepareStay } } : {}),
         ...(has('overflowLodgingId') ? { overflowLodgingId: patch.overflowLodgingId === '' ? null : Number(patch.overflowLodgingId) } : {}),
         ...(has('overflowDescription') ? { overflowDescription: patch.overflowDescription } : {}),
         wifi: patch.wifi ? {
@@ -218,7 +222,7 @@ function createLodgingsModel(db) {
   }
 
   return {
-    bedPlanOf, overflowOf, overflowValuesOf, checkTimes, codeOf, findEnabled, findEnabledByCode, get, listAll, listEnabled, mediaPath, regenerateCode, save, soldCounts,
+    bedPlanOf, prepareStayOf, overflowOf, overflowValuesOf, checkTimes, codeOf, findEnabled, findEnabledByCode, get, listAll, listEnabled, mediaPath, regenerateCode, save, soldCounts,
   };
 }
 

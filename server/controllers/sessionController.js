@@ -58,7 +58,7 @@ async function wifiView(wifi) {
 function buildSessionController({
   lodgings, sessions, stays, stayLinks, orders, guestSession, soliomapUrl, soliomapFeed, now, readGateUrl = gate.keyUrlOf, readGateStart = gate.keyStartOf,
   demoLinks = () => ({ findLiveByToken: () => null }),
-  appName = () => null, soliomapEmbed = () => false, bathCards = () => [], arrivalCard = () => null, arrivalSignalOf = () => null, estateCard = () => null, babyBedOf = () => null, bedsCardOf = () => null, homeReady = () => false, evReady = () => false, evCardOf = () => null, destinationSet = () => false, publishedPlaces = () => 0, onlineEstateCards = () => 0, onlineGames = () => 0,
+  appName = () => null, soliomapEmbed = () => false, bathCards = () => [], arrivalCard = () => null, arrivalSignalOf = () => null, estateCard = () => null, prepareStayOf = () => null, cardOrderOf = (guest, keys) => keys, babyBedOf = () => null, bedsCardOf = () => null, homeReady = () => false, evReady = () => false, evCardOf = () => null, destinationSet = () => false, publishedPlaces = () => 0, onlineEstateCards = () => 0, onlineGames = () => 0,
   pending = () => null, shareUrl = () => null, visitKeys = () => [], visitMe = () => null, demoBlock = () => ({}), bathSpaces = () => ({ findEnabled: () => null }),
 }) {
   function factsOf(lodging, guest = null) {
@@ -313,6 +313,14 @@ function buildSessionController({
     const beds = bedsCardOf(req.guest, lang);
     const bedsCard = beds && !['closed', 'closedDone'].includes(beds.state) ? beds : null;
     const evCharge = shown.some((m) => m.key === 'evCharging') ? evCardOf(stay, lang) : null;
+    const prepare = prepareStayOf(req.guest, at, lang);
+    // specs/guest-app/guest-app-prepare-stay.md rules 14, 16 — the cards this payload puts above the tiles, in the default order.
+    const cards = [
+      notices.length && 'notices', arrival && 'arrivalTime', toEstate && 'comeToEstate', prepare && 'prepareStay', bedsCard && 'bedsCard',
+      babyBed && 'babyBedOffer', evCharge && 'evCharge', ...bath.filter((c) => c.state === 'toSchedule').map((c) => `bath:${c.resourceId}`),
+    ].filter(Boolean);
+    // Before the await below: a read held up by Soliomap must not store an older list of cards over a newer one.
+    const cardOrder = cardOrderOf(req.guest, cards, at);
     const suggestion = await suggestionFor({ mode, stay, shown, at, lang });
     return publicHttp.ok(res, {
       ...base,
@@ -340,6 +348,8 @@ function buildSessionController({
       ...(babyBed ? { babyBedOffer: babyBed } : {}),
       ...(bedsCard ? { bedsCard } : {}),
       ...(evCharge ? { evCharge } : {}),
+      ...(prepare ? { prepareStay: prepare } : {}),
+      cardOrder,
     });
   }
 

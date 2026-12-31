@@ -369,7 +369,7 @@ const TABLES = Object.freeze([
   'guest_booklet_versions', 'guest_media', 'guest_orders', 'guest_home_blocks', 'guest_app_places', 'guest_demo_links',
   'guest_arrival_times', 'guest_bath_shifts', 'guest_arrival_saves', 'guest_session_links', 'guest_app_bath_spaces', 'guest_app_subject_values',
   'guest_arrival_signals', 'guest_bed_assignments', 'guest_overflow_links', 'guest_ev_charges', 'guest_ev_session', 'guest_ev_requests', 'guest_ev_runs', 'guest_estate_cards', 'guest_games', 'guest_game_loans',
-  'guest_app_views',
+  'guest_app_views', 'guest_home_cards',
 ]);
 
 // specs/guest-app/guest-app-party-and-beds.md §5 — the beds a guest placed on the plan of the lodging, one row per stay, no foreign key (a deactivated plugin keeps its rows, rule 22).
@@ -471,6 +471,16 @@ const GAMES_SQL = `
   CREATE INDEX IF NOT EXISTS guest_game_loans_game ON guest_game_loans (gameId, status);
 `;
 
+// specs/guest-app/guest-app-prepare-stay.md §5 — when each card of a stay's home was first shown.
+const HOME_CARDS_SQL = `
+  CREATE TABLE IF NOT EXISTS guest_home_cards (
+    reservationId INTEGER NOT NULL,
+    cardKey       TEXT NOT NULL,
+    firstShownAt  TEXT NOT NULL,
+    PRIMARY KEY (reservationId, cardKey)
+  );
+`;
+
 const MIGRATIONS = Object.freeze([
   { name: 'guest_app_tables_v1', up: (db) => db.exec(TABLES_SQL) },
   { name: 'guest_orders_counter_floor_v5', up: keepOrderIdsCited },
@@ -516,6 +526,7 @@ const MIGRATIONS = Object.freeze([
   { name: 'guest_app_views_v1', up: (db) => db.exec(VIEWS_SQL) },
   { name: 'guest_ev_charge_request_v1', up: evRequestUp },
   { name: 'guest_game_library_v1', up: (db) => db.exec(GAMES_SQL) },
+  { name: 'guest_home_cards_v1', up: (db) => db.exec(HOME_CARDS_SQL) },
 ]);
 
 module.exports = {

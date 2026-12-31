@@ -55,6 +55,41 @@ function applicationSections(subject) {
   ];
 }
 
+const PREPARE_LINE = Object.freeze([
+  { key: 'fr', type: 'text', label: 'Français', constraints: { required: true, maxLength: 200 } },
+  { key: 'en', type: 'text', label: 'English', constraints: { maxLength: 200 } },
+]);
+
+// specs/guest-app/guest-app-prepare-stay.md rule 13 — each list alone in its section: the Studio's `rows` then draws the section's card itself.
+const prepareList = (key, title) => ({
+  key: `prepare-${key}`,
+  title,
+  fields: [{
+    key: `prepareStay.${key}`, type: 'rows', label: title, rows: { max: 20, fields: PREPARE_LINE, addLabel: 'Ajouter', removeLabel: 'Retirer la ligne', emptyNote: 'Aucune ligne.' },
+  }],
+});
+
+const prepareScreen = () => ({
+  key: 'arrivee',
+  title: 'Avant l’arrivée',
+  icon: 'clock',
+  save: 'bar',
+  sections: [{
+    key: 'prepare-card',
+    title: (frame) => `« Préparer votre séjour » à ${frame.name}`,
+    description: 'La carte de l’accueil et ses listes. Sans aucune ligne, pas de carte ; elle se coupe dans « Modules ». Une ligne sans anglais est lue en français.',
+    fields: [
+      {
+        key: 'prepareStay.daysBefore', type: 'number', label: 'Afficher à partir de (jours avant)', help: 'Vide : dès la réservation.', constraints: { min: 1, max: 30, step: 1, unit: 'jours' },
+      },
+      {
+        key: 'prepareStay.hoursBefore', type: 'number', label: 'Retirer (heures avant l’arrivée)', help: 'Vide : 2 heures.', constraints: { min: 0, max: 24, step: 1, unit: 'heures' },
+      },
+      { key: 'prepareStay.intro', type: 'bilingualText', label: 'Phrase de la carte', constraints: { maxLength: 200 } },
+    ],
+  }, prepareList('onSite', 'Sur place'), prepareList('toBring', 'À emporter'), prepareList('goodToKnow', 'Bon à savoir')],
+});
+
 /** The screens of a place subject, in the Studio's order: provider sections merged into Infos, provider screens after the built-in ones. */
 function placeScreens(subject) {
   const one = subject.label.one;
@@ -86,6 +121,8 @@ function placeScreens(subject) {
       preview: 'home',
       sections: [...applicationSections(subject), ...providedInfos],
     },
+    // A bath session (« Mon bain ») has no such card (specs/guest-app/guest-app-prepare-stay.md rule 11).
+    ...(subject.card.kind === 'session' ? [] : [prepareScreen()]),
   ];
   if (capabilities.includes('booklet')) {
     screens.push({

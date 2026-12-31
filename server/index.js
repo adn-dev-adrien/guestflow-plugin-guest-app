@@ -15,6 +15,8 @@ const createOrdersModel = require('./models/ordersModel');
 const absenceImpact = require('./absenceImpact');
 const { createClientPurchases } = require('./clientPurchases');
 const comeToEstate = require('./comeToEstate');
+const prepareStay = require('./prepareStay');
+const createHomeCardsModel = require('./models/homeCardsModel');
 const establishmentFacts = require('./establishmentFacts');
 const createArrivalTimesModel = require('./models/arrivalTimesModel');
 const createArrivalSignalsModel = require('./models/arrivalSignalsModel');
@@ -222,6 +224,7 @@ function buildGuestApi({
   const notePayments = once(() => createNotePaymentsModel(db()));
   const evCharges = once(() => createEvChargesModel(db()));
   const views = once(() => createViewsModel(db()));
+  const homeCards = once(() => createHomeCardsModel(db()));
   const fulfilment = () => settings.fulfilmentOf((key) => settingsStore().get(key));
 
   // specs/guest-app/guest-app-game-library.md — who holds which game, and what it moves on the stay's note.
@@ -387,7 +390,7 @@ function buildGuestApi({
   const estateCardOf = (guest, at, lang) => {
     const { stay } = guest;
     if (!stay || !['stay', 'preArrival'].includes(guest.mode)) return null;
-    if (!stayModules.cardOn(guest.lodging.modules)) return null;
+    if (!stayModules.cardOn(guest.lodging.modules, 'comeToEstate')) return null;
     const destination = destinationNow();
     if (!destination) return null;
     if (stay.demo) return guest.mode === 'preArrival' ? comeToEstate.cardView(destination, lang) : null;
@@ -395,6 +398,34 @@ function buildGuestApi({
     const marks = stays().arrivalMarks(stay.id);
     if (!marks || !comeToEstate.cardShows({ startDate: stay.startDate, at, ...marks })) return null;
     return comeToEstate.cardView(destination, lang);
+  };
+
+  /** specs/guest-app/guest-app-prepare-stay.md — `/me`'s « Préparer votre séjour » card, or null; a demo shows it before the arrival, whatever the dates (rule 10). */
+  const prepareStayOf = (guest, at, lang) => {
+    const { stay } = guest;
+    if (!stay || !['stay', 'preArrival'].includes(guest.mode)) return null;
+    if (!stayModules.cardOn(guest.lodging.modules, 'prepareStay')) return null;
+    const values = lodgings().prepareStayOf(guest.lodging.propertyId);
+    const card = prepareStay.cardView(values, lang);
+    if (!card) return null;
+    if (stay.demo) return guest.mode === 'preArrival' ? card : null;
+    if (stay.kind !== 'reservation') return null;
+    const marks = stays().arrivalMarks(stay.id);
+    const shows = marks && prepareStay.cardShows({
+      startDate: stay.startDate, plannedTime: stay.checkInTime || stay.defaultCheckIn || '15:00', daysBefore: values.daysBefore, hoursBefore: values.hoursBefore, at, ...marks,
+    });
+    return shows ? card : null;
+  };
+
+  /** Rules 15, 18 — the home's cards, newest first; a demo stores nothing, and a failing store never breaks `/me`. */
+  const cardOrderOf = (guest, keys, at) => {
+    if (guest.stay.demo) return keys;
+    try {
+      return homeCards().order(guest.stay.id, keys, at);
+    } catch (error) {
+      console.error('[plugin:guest-app] home card order failed:', error && error.message ? error.message : error);
+      return keys;
+    }
   };
 
   // specs/guest-app/guest-app-baby-bed-offer.md — « Un lit bébé peut être installé » on `/me`, and the guest's booking of it.
@@ -418,6 +449,8 @@ function buildGuestApi({
     arrivalCard: (guest, at, lang) => arrivalTime.cardOf(guest, at, lang),
     arrivalSignalOf: arrivalSignal.viewOf,
     estateCard: (guest, at, lang) => estateCardOf(guest, at, lang),
+    prepareStayOf,
+    cardOrderOf,
     babyBedOf: babyBed.offerOf,
     bedsCardOf: bedPlanApi.cardOf,
     homeReady: home.ready,
@@ -569,6 +602,7 @@ function buildGuestApi({
     releaseEv: (reservationId, options) => evCharging().release(reservationId, options),
     observeEv: () => evSessions().observe(),
     sessions,
+    forgetHomeCards: (reservationId) => homeCards().forget(reservationId),
     detachViews: usage.detach,
     // specs/guest-app/guest-app-bath-session-access.md rules 3-4, 13 — the link of an outside booking, and its fiche routes.
     sessionAppUrl: bathAdmin.emailUrl,
@@ -603,7 +637,7 @@ function buildGuestApi({
     estateRouteFor: (reservationId) => {
       const stay = stays().byId(reservationId);
       const lodging = stay && lodgings().findEnabled(stay.propertyId);
-      return Boolean(lodging && stayModules.cardOn(lodging.modules) && destinationNow());
+      return Boolean(lodging && stayModules.cardOn(lodging.modules, 'comeToEstate') && destinationNow());
     },
     // Rule 55 (pricing-components) — a sale of source `shop` that names an order tells the staff of it.
     orderSold: orderBook.orderSold,
@@ -810,6 +844,8 @@ function register(ctx) {
     // EV rule 13 — a stay deleted or cancelled while it is the payer frees the socket, nothing billed.
     if (name === 'reservation.deleted' || name === 'reservation.cancelled') api.releaseEv(reservationId, { cancelled: name === 'reservation.cancelled' });
     if (name === 'reservation.updated') api.noteChanged({ reservationId });
+    // specs/guest-app/guest-app-prepare-stay.md rule 18 — a deleted stay takes its home's rows with it.
+    if (name === 'reservation.deleted') api.forgetHomeCards(reservationId);
     api.reconcileStock(reservationId);
   }));
   ctx.jobs.every({

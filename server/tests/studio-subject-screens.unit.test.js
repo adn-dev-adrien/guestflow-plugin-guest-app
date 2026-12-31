@@ -24,7 +24,7 @@ test('rule 15: the sidebar lists the places — lodgings, then baths — then th
   assert.deepEqual(body.groups.map((g) => [g.key, g.title, g.subjects.map((s) => s.type)]), [['places', 'Lieux', ['lodging', 'bath']], ['settings', 'Réglages', ['establishment']]]);
   const [lodging, bath] = body.groups[0].subjects;
   assert.deepEqual(lodging.instances.map((i) => [i.id, i.name, i.enabled, i.stateLabel]), [['2', 'L\'Estiva', false, 'Hors application'], ['1', 'La Granja', false, 'Hors application']]);
-  assert.deepEqual(lodging.screens.map((s) => s.key), ['modules', 'infos', 'livret', 'boutique', 'domotique', 'couchages']);
+  assert.deepEqual(lodging.screens.map((s) => s.key), ['modules', 'infos', 'arrivee', 'livret', 'boutique', 'domotique', 'couchages']);
   assert.deepEqual(bath.screens.map((s) => [s.key, s.title]), [['modules', 'Modules'], ['infos', 'Infos du bain'], ['livret', 'Livret']]);
   assert.equal(lodging.slug, 'logement');
   assert.equal(bath.slug, 'bain');
@@ -74,7 +74,7 @@ test('rules 3, 4: a bath’s Infos gain a Contacts section, and the end screen�
 test('rules 4, 20: Modules is the module catalogue filtered by what the subject offers — the server’s labels, hints and icons, a locked module on, a missing prerequisite explained', run(async ({ screen, fieldOf }) => {
   const lodging = fieldOf((await screen('lodging', 1, 'modules')).body, 'modules');
   assert.equal(lodging.type, 'moduleList');
-  assert.deepEqual(lodging.value.map((m) => m.key), ['gate', 'wifi', 'shop', 'bath', 'soliomap', 'places', 'estate', 'comeToEstate', 'booklet', 'orders', 'contacts', 'home', 'evCharging']);
+  assert.deepEqual(lodging.value.map((m) => m.key), ['gate', 'wifi', 'shop', 'bath', 'soliomap', 'places', 'estate', 'comeToEstate', 'prepareStay', 'booklet', 'orders', 'contacts', 'home', 'evCharging']);
   const booklet = lodging.value.find((m) => m.key === 'booklet');
   assert.deepEqual([booklet.label, booklet.labelEn, booklet.icon, booklet.locked, booklet.tile], ['Livret', 'Guide', 'booklet', false, true]);
   assert.equal(lodging.value.find((m) => m.key === 'orders').tile, false, 'orders is the tab bar’s, never a tile');
