@@ -1,3 +1,0 @@
-- Nouvelle carte « Préparer votre séjour » sur l’accueil : ce qui attend le client, ce qu’il doit emporter et ce qu’il faut savoir.
-- Elle se règle par logement dans le nouvel écran « Avant l’arrivée » du Studio ; sans aucune ligne saisie, pas de carte.
-- Les cartes les plus récentes de l’accueil passent au-dessus des autres.
