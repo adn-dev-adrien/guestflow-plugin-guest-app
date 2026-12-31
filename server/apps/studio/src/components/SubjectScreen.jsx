@@ -80,7 +80,7 @@ function ScreenBody({
   const fields = useMemo(() => allFields(screen), [screen]);
   const claimed = useMemo(() => claimedKeys(fields), [fields]);
   const base = `/${subject.slug}${subject.singleton ? '' : `/${subjectRef.id}`}/${screen.key}`;
-  const uploadField = (fields.find((f) => f.type === 'media' || f.type === 'mediaLibrary' || f.type === 'estateMap') || { key: 'heroMediaId' }).key;
+  const uploadField = (fields.find((f) => f.type === 'media' || f.type === 'mediaLibrary' || f.type === 'estateMap' || f.type === 'games') || { key: 'heroMediaId' }).key;
 
   // ---------------------------------------------------------------- preview (rules 19, 20)
   useEffect(() => {

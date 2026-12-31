@@ -59,6 +59,8 @@ export const api = {
   op: (subject, field, op, body = {}) => request(`${at(subject)}/fields/${enc(field)}/ops/${enc(op)}`, { method: 'POST', body }),
   /** specs/guest-app/guest-app-estate-map.md rule 29 — a card's recipe (`.zip`): its refusals are `errors: [{ field, message }]`. */
   importEstateCard: (form) => request('/estate-cards/import', { method: 'POST', body: form }),
+  /** specs/guest-app/guest-app-game-library.md rules 28-29 — a games recipe (`.zip`): its refusals are `errors: [{ path, message }]`. */
+  importGames: (form) => request('/games/import', { method: 'POST', body: form }),
   /** specs/guest-app/guest-app-usage.md §4.3 — « Utilisation de l'appli », over 1, 3 or 12 months. */
   usage: (months) => request(`/usage?months=${months}`),
   estateRecipeUrl: (id) => `${BASE}/estate-cards/${enc(id)}/recipe`,
