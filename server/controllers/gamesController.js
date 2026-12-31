@@ -28,6 +28,7 @@ const { createGameRecipe } = require('../gameRecipe');
 const { isGameOrder } = require('../models/ordersModel');
 const { receiveArchive, writeZip } = require('../recipeArchive');
 
+const { toCents } = sdk.coreModule('money');
 const publicHttp = sdk.coreModule('publicHttp');
 const paymentProviders = sdk.coreModule('paymentProviders');
 const { isReceptionOnly } = sdk.coreModule('roles');
@@ -82,7 +83,6 @@ const WORDS = Object.freeze({
 
 const fullName = (stay) => (stay ? [stay.clientFirstName, stay.clientLastName].filter(Boolean).join(' ') : '');
 const largest = (view) => (view ? Object.values(view.sizes).at(-1) : null);
-const centsOf = (amount) => Math.round(Number(amount) * 100);
 
 function buildGamesController({
   loans, games, media, stays, lodgings, orders, settingsStore, collectionOf, payments, push, guestHost, uploadsDir, transaction, demoOrders, replay, now,
@@ -104,7 +104,7 @@ function buildGamesController({
   /** What an order was taken at, whatever the game costs today. */
   const orderedCents = (orderId) => {
     const own = orderId ? orders().findById(orderId) : null;
-    return own ? centsOf(own.total) : null;
+    return own ? toCents(own.total) : null;
   };
 
   /** Rule 18 — one push per request of a guest. Best effort. */

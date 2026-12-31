@@ -29,7 +29,7 @@ test('rule 15: the sidebar lists the places — lodgings, then baths — then th
   assert.equal(lodging.slug, 'logement');
   assert.equal(bath.slug, 'bain');
   const establishment = body.groups[1].subjects[0];
-  assert.deepEqual([establishment.slug, establishment.singleton, establishment.instances, establishment.screens.map((s) => s.title)], ['etablissement', true, [], ['Service', 'Pratique', 'Le domaine', 'Application', 'Recharge VE', 'Photos']]);
+  assert.deepEqual([establishment.slug, establishment.singleton, establishment.instances, establishment.screens.map((s) => s.title)], ['etablissement', true, [], ['Service', 'Pratique', 'Le domaine', 'Ludothèque', 'Application', 'Recharge VE', 'Photos']]);
   db.prepare("INSERT INTO guest_app_subject_values (type, instanceId, valuesJson) VALUES ('lodging', '1', ?)").run(JSON.stringify({ enabled: true }));
   const again = (await call('GET', '/api/guest-app/studio/subjects')).body.groups[0].subjects[0].instances.find((i) => i.id === '1');
   assert.deepEqual([again.enabled, again.stateLabel], [true, null]);

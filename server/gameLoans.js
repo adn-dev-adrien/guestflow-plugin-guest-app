@@ -11,6 +11,7 @@ const { GameRefusal } = require('./games');
 const { hasArrived, hasLeft } = require('./residence');
 const { isGameOrder } = require('./models/ordersModel');
 
+const { toCents } = sdk.coreModule('money');
 const { wallClockToDate } = sdk.coreModule('stayWindow');
 
 const PUSH_CHANNEL = 'guest-games';
@@ -179,7 +180,7 @@ function createGameLoans({
     let game;
     try {
       // Rule 39 — a price changed or removed since the order was taken changes nothing; money already taken is not refused for the limit either.
-      game = { ...judgeOrder(reservationId, line.id, at, { settled: true }), priceCents: Math.round(Number(order.total) * 100) };
+      game = { ...judgeOrder(reservationId, line.id, at, { settled: true }), priceCents: toCents(order.total) };
     } catch (err) {
       if (!(err instanceof GameRefusal)) throw err;
       return { conflict: err.code === 'GAME_TAKEN' ? 'dernier exemplaire parti avant le paiement, commande non honorée' : 'jeu plus disponible, commande non honorée' };
