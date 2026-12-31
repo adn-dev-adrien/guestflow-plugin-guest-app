@@ -46,7 +46,8 @@ withOrdering('rules 33, 34, 46: « Ajouter à ma note » asks no name — confir
   assert.equal(pushes.length, 1);
   assert.equal(pushes[0].key, 'guest-orders');
   assert.equal(pushes[0].payload.body, 'La Granja\nAchat : 2 × Cidre (sur la note)', 'the stay has begun: no dates');
-});
+// Two days in: begun at the lodging's hour too, whatever the time zone of the machine.
+}, { stay: { start: -2 } });
 
 withOrdering('specs/pricing/pricing-components.md rules 13, 85: a second order is a line of its own — the first line is untouched, the end-of-stay owes both', async ({ stayId, call }) => {
   await call('POST', '/public/v1/guest/orders', { lines: [{ kind: 'option', id: CIDER, quantity: 1 }], payment: 'note' });
