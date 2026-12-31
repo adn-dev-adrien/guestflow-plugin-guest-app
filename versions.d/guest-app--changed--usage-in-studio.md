@@ -1,1 +1,0 @@
-- « Utilisation de l’appli » se trouve dans le Studio, sous « Statistiques » ; la page du menu de GuestFlow est retirée.
