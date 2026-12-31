@@ -90,7 +90,7 @@ withStay('rule 20: one copy is never handed over twice', async (ctx) => {
 withStay('rule 37: a line settled mid-stay stays on the note, its reservation is released', async (ctx) => {
   const game = addGame({ priceCents: 400 });
   await order(ctx, game.id);
-  db.prepare("UPDATE reservations SET arrivalSasDoneAt = '2026-01-01 10:00:00' WHERE id = ?").run(ctx.stayId);
+  db.prepare('UPDATE reservations SET arrivalSasDoneAt = ? WHERE id = ?').run(new Date().toISOString(), ctx.stayId);
   assert.equal((await ctx.call('POST', `${URL}/note/pay`)).status, 200);
   await payLink(ctx, db.prepare('SELECT * FROM payment_links WHERE reservationId = ? ORDER BY id DESC').get(ctx.stayId));
   const out = await act(ctx, loanRows()[0].id, 'cancel');
