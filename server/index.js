@@ -394,7 +394,7 @@ function buildGuestApi({
   });
   // Section D (rule 37) — the overflow lodging's own bed plan, an extra tab of « Couchages », and the link shown on both fiches.
   const overflowBeds = buildOverflowBedsController({
-    db, stays, lodgings, assignments: bedAssignments, links: overflowLinks, now,
+    db, stays, lodgings, assignments: bedAssignments, links: overflowLinks, push, now,
   });
   const bedPlanRoutes = { ...bedPlanApi, ...overflowBeds };
   const home = buildHomeController({

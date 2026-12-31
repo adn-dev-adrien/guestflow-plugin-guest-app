@@ -25,7 +25,7 @@ const sum = (record) => Object.values(record || {}).reduce((a, n) => a + n, 0);
 const peopleOf = (stay) => Number(stay.adults || 0) + Number(stay.teens || 0) + Number(stay.children || 0);
 
 function buildOverflowBedsController({
-  db, stays, lodgings, assignments, links, now,
+  db, stays, lodgings, assignments, links, push, now,
 }) {
   /** The linked stay, its plan and persons, or null when the main stay has no linked stay, the plan is empty or the linked stay holds no bed linen (rule 13). */
   function contextOf(guest) {
@@ -82,6 +82,16 @@ function buildOverflowBedsController({
     });
   }
 
+  /** Rule 26 — the staff's push of the overflow lodging's plan, new or changed. Best effort: a failure never reaches the guest. */
+  function tellStaff({ linked, plan, name }, before, after) {
+    Promise.resolve()
+      .then(() => {
+        const payload = words.pushOf({ stay: linked, lodging: name, plan, before, after });
+        return payload && push().sendToPref(words.PUSH_CHANNEL, payload);
+      })
+      .catch(() => {});
+  }
+
   function write(req, res) {
     const { guest, body } = req;
     const lang = languageOf(req, guest.stay);
@@ -96,6 +106,7 @@ function buildOverflowBedsController({
     const assignment = {
       beds: checked.beds, cots: {}, message: '', validatedAt: now().toISOString(),
     };
+    const before = assignments().get(ctx.linked.id);
     try {
       db().transaction(() => {
         const written = sdk.core.reservations.setBedsFromPlan(ctx.linked.id, counters, HISTORY_LABEL);
@@ -108,6 +119,7 @@ function buildOverflowBedsController({
       if (err !== ROLLBACK) throw err;
       return notOffered(res);
     }
+    tellStaff(ctx, before, assignment);
     return publicHttp.ok(res, {
       assignment,
       counters,

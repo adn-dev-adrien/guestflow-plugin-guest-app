@@ -89,22 +89,29 @@ test('rule 21: the cots of the stay are placed room by room', () => withBeds({ b
   assert.deepEqual((await getBeds(ctx)).body.data.assignment.cots, { verte: 1, marron: 1 });
 }));
 
-test('rule 26: a message new or changed rings the staff once; none, or the same again, rings nothing', () => withBeds({}, async (ctx) => {
-  await putBeds(ctx, SEND);
+test('rule 26: a plan new or changed rings the staff in the layout of « Achat boutique »; the same again rings nothing', () => withBeds({}, async (ctx) => {
+  await putBeds(ctx, { ...SEND, message: '' });
   await flush();
-  assert.equal(ctx.pushes.length, 0, 'no message, no push');
+  assert.equal(ctx.pushes.length, 1, 'a plan without a message rings');
+  const { key, payload } = ctx.pushes[0];
+  const client = db.prepare('SELECT c.* FROM clients c JOIN reservations r ON r.clientId = c.id WHERE r.id = ?').get(ctx.stayId);
+  assert.equal(key, 'guest-party');
+  assert.equal(payload.title, `Couchages — ${[client.firstName, client.lastName].filter(Boolean).join(' ')}`);
+  assert.equal(payload.url, `/reservations/${ctx.stayId}`);
+  const [place, beds, ...rest] = payload.body.split('\n');
+  assert.match(place, /^.+ · du \S+ \d+ \S+ au \S+ \d+ \S+$/);
+  assert.match(beds, /^Lits : [^()]+ \(lit double ×2.*\), .+\)$/);
+  assert.deepEqual(rest, []);
+  await putBeds(ctx, { ...SEND, message: '' });
+  await flush();
+  assert.equal(ctx.pushes.length, 1, 'the same plan again');
   await putBeds(ctx, { ...SEND, message: 'Mamie se lève tôt' });
-  await flush();
-  assert.equal(ctx.pushes.length, 1);
-  assert.equal(ctx.pushes[0].key, 'guest-party');
-  assert.match(ctx.pushes[0].payload.body, /couchages : « Mamie se lève tôt »$/);
-  assert.equal(ctx.pushes[0].payload.url, `/reservations/${ctx.stayId}`);
-  await putBeds(ctx, { ...SEND, message: 'Mamie se lève tôt' });
-  await flush();
-  assert.equal(ctx.pushes.length, 1, 'the same message again');
-  await putBeds(ctx, { ...SEND, message: 'Un enfant dort avec ses parents' });
   await flush();
   assert.equal(ctx.pushes.length, 2);
+  assert.match(ctx.pushes[1].payload.body, /\nMessage : « Mamie se lève tôt »$/);
+  await putBeds(ctx, { beds: { m1: 2, v1: 2, v2: 1, r1: 2, r2: 1 }, cots: {}, message: 'Mamie se lève tôt' });
+  await flush();
+  assert.equal(ctx.pushes.length, 3, 'the beds moved, the message did not');
 }));
 
 test('rule 27: open until 23:59 (Paris) of the day three days before the arrival, then BEDS_FROZEN and a read-only page', async () => {

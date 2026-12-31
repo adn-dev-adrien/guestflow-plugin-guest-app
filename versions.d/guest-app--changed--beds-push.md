@@ -1,0 +1,2 @@
+- Une notification part à chaque répartition des couchages validée ou modifiée par un client, Annexe comprise, même sans message.
+- Elle se lit comme celle d’un achat : le client, le logement et ses dates, les lits chambre par chambre, puis son message.
