@@ -71,7 +71,7 @@ describe('« Ludothèque » band', () => {
     await user.type(search, "d'equi");
     expect(screen.getByText('1 jeu')).toBeInTheDocument();
     expect(card('Mölkky')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Effacer la recherche' }));
+    await user.click(screen.getByRole('button', { name: 'Effacer le nom' }));
     expect(search).toHaveValue('');
     expect(search).toHaveFocus();
   });
