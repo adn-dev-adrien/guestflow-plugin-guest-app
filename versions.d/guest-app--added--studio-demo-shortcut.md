@@ -1,1 +1,0 @@
-- Studio : une icône du bandeau ouvre la démo de l’appli séjour dans un nouvel onglet.
