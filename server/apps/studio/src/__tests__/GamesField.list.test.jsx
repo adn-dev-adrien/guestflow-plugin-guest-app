@@ -1,9 +1,9 @@
-// specs/guest-app/guest-app-game-library.md rule 25 — the list of games and its order.
-import { expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+// specs/guest-app/guest-app-game-library.md rule 25 — the list of games and its counter.
+import { expect, it, vi } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  game, renderGames, row, save, sent,
+  game, gamesScreen, renderGames, row, save, sent, type,
 } from './gamesFixtures';
 
 it('shows each game with its state, free copies and price, then the open one', async () => {
@@ -15,14 +15,23 @@ it('shows each game with its state, free copies and price, then the open one', a
   expect(screen.getByRole('region', { name: 'Les petits chevaux' })).toBeInTheDocument();
 });
 
-it('reorders from the keyboard and saves the new order, without the read-only values', async () => {
-  renderGames([game(), game({ id: 2, name: { fr: 'Le molkky', en: '' } })]);
+it('saves without the read-only values', async () => {
+  renderGames([game()]);
   await userEvent.click(await row('Les petits chevaux'));
-  await userEvent.click(screen.getByRole('button', { name: 'Descendre Les petits chevaux' }));
+  type('Dès (ans)', '9');
   await userEvent.click(save());
-  expect(sent().map((g) => g.id)).toEqual([2, 1]);
   expect(Object.keys(sent()[0])).not.toEqual(expect.arrayContaining(['media']));
   expect(sent()[0].committed).toBeUndefined();
+});
+
+it('keeps a new game open once saved, at its alphabetical place', async () => {
+  const saved = vi.fn(async () => ({ screen: gamesScreen([game({ id: 9, name: { fr: 'Awalé', en: '' } }), game()]), instance: {} }));
+  renderGames([game()], { save: saved });
+  await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un jeu' }));
+  fireEvent.change(screen.getAllByLabelText(/^Français/)[0], { target: { value: 'Awalé ' } });
+  await userEvent.click(save());
+  expect(await row('Awalé')).toHaveAttribute('aria-current', 'true');
+  expect(screen.getByRole('region', { name: 'Awalé' })).toBeInTheDocument();
 });
 
 it('says « Aucun jeu » and adds the first one', async () => {
@@ -30,4 +39,15 @@ it('says « Aucun jeu » and adds the first one', async () => {
   expect(await screen.findByText('Aucun jeu')).toBeInTheDocument();
   await userEvent.click(screen.getAllByRole('button', { name: 'Ajouter un jeu' })[0]);
   expect(within(screen.getByRole('region', { name: 'Nouveau jeu' })).getByRole('button', { name: 'Brouillon' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('counts the games and those online, and follows the draft', async () => {
+  renderGames([game(), game({ id: 2, name: { fr: 'Le molkky', en: '' }, published: false })]);
+  expect(await screen.findByText('2 jeux · 1 en ligne')).toBeInTheDocument();
+  await userEvent.click(await row('Le molkky'));
+  await userEvent.click(within(screen.getByRole('region', { name: 'Le molkky' })).getByRole('button', { name: 'En ligne' }));
+  expect(screen.getByText('2 jeux · 2 en ligne')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Retirer ce jeu' }));
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Retirer/ }));
+  expect(await screen.findByText('1 jeu · 1 en ligne')).toBeInTheDocument();
 });

@@ -41,7 +41,7 @@ withStudio('a save is all or nothing, each refusal at games.<index>.<field>', as
   assert.ok(offline.body.errors['games.0.mediaIds'] && offline.body.errors['games.0.body']);
 });
 
-withStudio('upload, save, reorder and remove; a lent game keeps its copies and stays', async (ctx) => {
+withStudio('upload, save and remove; a lent game keeps its copies and stays', async (ctx) => {
   const uploaded = await postFile(ctx, `${STUDIO}/subjects/establishment/main/fields/games/ops/upload`, { bytes: await png(), name: 'a.png', type: 'image/png' });
   assert.equal(uploaded.status, 200, JSON.stringify(uploaded.body));
   const mediaId = uploaded.body.media.id;
@@ -52,10 +52,6 @@ withStudio('upload, save, reorder and remove; a lent game keeps its copies and s
   assert.deepEqual(stored.map((g) => [g.name.fr, g.published, g.statusLabel, g.freeLabel, g.price]), [['Dixit', true, 'En ligne', '1 sur 1 disponible', 4], ['Molkky', false, 'Brouillon', '1 sur 1 disponible', null]]);
   assert.equal(stored[0].media[0].id, mediaId);
 
-  const swapped = await ctx.put(...SCREEN, { games: [stored[1], stored[0]] });
-  assert.equal(swapped.status, 200, JSON.stringify(swapped.body));
-  assert.deepEqual(ctx.fieldOf(swapped.body.screen, 'games').value.map((g) => g.name.fr), ['Molkky', 'Dixit']);
-
   ctx.db.prepare("INSERT INTO guest_game_loans (gameId, reservationId, status, outAt) VALUES (?, 999, 'out', '2099-01-01T10:00:00Z')").run(stored[0].id);
   const fewer = await ctx.put(...SCREEN, { games: [{ ...stored[0], copies: 0 }, stored[1]] });
   assert.ok(fewer.body.errors['games.0.copies'], JSON.stringify(fewer.body));
@@ -64,9 +60,9 @@ withStudio('upload, save, reorder and remove; a lent game keeps its copies and s
   const gone = await ctx.put(...SCREEN, { games: [stored[1], { ...stored[0], removed: true }] });
   assert.match(gone.body.errors.games, /Dixit/);
 
-  // A game imported while the screen was open is not in the list saved: kept, last. Only a marked one goes.
+  // A game imported while the screen was open is not in the list saved: kept. Only a marked one goes.
   const others = await ctx.put(...SCREEN, { games: [stored[1]] });
-  assert.deepEqual(ctx.fieldOf(others.body.screen, 'games').value.map((g) => g.name.fr), ['Molkky', 'Dixit']);
+  assert.deepEqual(ctx.fieldOf(others.body.screen, 'games').value.map((g) => g.name.fr), ['Dixit', 'Molkky']);
   const removed = await ctx.put(...SCREEN, { games: [stored[0], { ...stored[1], removed: true }] });
   assert.deepEqual(ctx.fieldOf(removed.body.screen, 'games').value.map((g) => g.name.fr), ['Dixit']);
 });

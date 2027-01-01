@@ -1,0 +1,1 @@
+- « Ludothèque » : les jeux se rangent seuls par ordre alphabétique, dans le Studio et dans l’appli séjour ; le classement à la main disparaît.

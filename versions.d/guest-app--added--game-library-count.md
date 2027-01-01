@@ -1,0 +1,1 @@
+- Studio, « Ludothèque » : le nombre de jeux et de jeux en ligne s’affiche au-dessus de la liste.
