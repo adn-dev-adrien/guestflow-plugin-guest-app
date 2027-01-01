@@ -7,6 +7,7 @@
  *   PUT  /api/guest-app/studio/settings        the keys sent, judged together (« À retirer » needs its place)
  *   POST /api/guest-app/studio/soliomap/sync   rule 48 — « Synchroniser »: the Soliomap feed read again now
  *   GET  /api/guest-app/studio/demo-link       demo mode rules 1, 2 — the demo link, created the first time it is shown
+ *        ?open=1                               rule 34 — redirects to the demo itself, or to the Application screen while the app has no address
  *   POST /api/guest-app/studio/demo-link/regenerate   « Régénérer le lien »: the old link and its sessions die at once
  *
  * Nothing of GuestFlow is cached here: the properties, their names, the articles are read on every load. Only the
@@ -23,6 +24,7 @@ const { MISSING: MISSING_APP_ADDRESS } = require('../appAddress');
 // specs/guest-app/guest-app-establishment-contacts-and-directions.md rules 9-10 — the destination and the estate's position are GuestFlow's (Réglages › Établissement): not keys of the Studio.
 const KEYS = Object.freeze(['appName', 'guestHost', 'soliomapUrl', 'soliomapEmbed', 'maxOrderTotal', 'fulfilment', 'pickupPlace']);
 const OUT_OF_APP = 'Hors application';
+const APPLICATION_SCREEN = '/studio/etablissement/application';
 
 const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true';
 
@@ -137,8 +139,16 @@ function buildStudioSettingsController({
 
   const noHost = (res) => res.status(409).json({ error: MISSING_APP_ADDRESS });
 
+  /** Rule 34 — resolved at the click, so a link regenerated since the Studio was loaded is never the one opened. */
+  function demoOpen(res) {
+    res.set('Cache-Control', 'no-store');
+    return res.redirect(guestHost() ? demoLinkUrl(guestHost(), demoLinks().ensure(now()).token) : APPLICATION_SCREEN);
+  }
+
   async function demoLinkRead(req, res, next) {
     try {
+      // The `demoLink` field calls this handler without a query.
+      if (req.query?.open) return demoOpen(res);
       if (!guestHost()) return noHost(res);
       return await demoView(res, demoLinks().ensure(now()));
     } catch (error) {

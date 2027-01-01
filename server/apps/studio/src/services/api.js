@@ -63,5 +63,7 @@ export const api = {
   importGames: (form) => request('/games/import', { method: 'POST', body: form }),
   /** specs/guest-app/guest-app-usage.md §4.3 — « Utilisation de l'appli », over 1, 3 or 12 months. */
   usage: (months) => request(`/usage?months=${months}`),
+  /** specs/guest-app/guest-app-demo-mode.md rule 34 — redirects to the demo of the guest app. */
+  demoOpenUrl: `${BASE}/studio/demo-link?open=1`,
   estateRecipeUrl: (id) => `${BASE}/estate-cards/${enc(id)}/recipe`,
 };

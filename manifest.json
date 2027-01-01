@@ -1,7 +1,7 @@
 {
   "id": "guest-app",
   "name": "Application clients",
-  "version": "1.48.1",
+  "version": "1.49.0",
   "description": "L’application « Mon séjour » des clients : livret d’accueil, portail, Soliomap et boutique du séjour.",
   "icon": "door",
   "group": "stay",
@@ -619,6 +619,10 @@
     ],
     "1.48.1": [
       "Studio, « Ludothèque » : la liste et la fiche ouverte défilent chacune de leur côté ; la fiche reste visible à droite, même pour un jeu tout en bas.",
+      "Demande le SDK 2.102.0 de GuestFlow."
+    ],
+    "1.49.0": [
+      "Studio : une icône du bandeau ouvre la démo de l’appli séjour dans un nouvel onglet.",
       "Demande le SDK 2.102.0 de GuestFlow."
     ]
   }
