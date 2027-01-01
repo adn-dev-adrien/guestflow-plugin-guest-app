@@ -17,7 +17,7 @@ function addGame({ published = true, name = 'Les petits chevaux', ...over } = {}
   const media = Number(db.prepare("INSERT INTO guest_media (path, width, height, altFr, altEn, kind, createdAt) VALUES ('guest-app/x.webp', 800, 600, '', '', 'image', '2099-01-01')").run().lastInsertRowid);
   const model = createGamesModel(db);
   const game = model.insert({
-    name: { fr: name }, body: { fr: '<p>Lancer le dé.</p>' }, mediaIds: [media], kind: 'board', minAge: 5, maxAge: null, minPlayers: 2, maxPlayers: 4,
+    name: typeof name === 'string' ? { fr: name } : name, body: { fr: '<p>Lancer le dé.</p>' }, mediaIds: [media], kind: 'board', minAge: 5, maxAge: null, minPlayers: 2, maxPlayers: 4,
     duration: '20 min', copies: 1, url: null, priceCents: null, replacementCents: null, ...over,
   }, { now: new Date() });
   return published ? model.setPublished(game.id, true) : game;

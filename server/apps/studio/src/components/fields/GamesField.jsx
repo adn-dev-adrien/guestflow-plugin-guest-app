@@ -12,6 +12,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
+import PublicIcon from '@mui/icons-material/Public';
+import PublicOffIcon from '@mui/icons-material/PublicOff';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import ConfirmDialog from '@guestflow/components/ConfirmDialog';
 import EmptyState from '@guestflow/components/EmptyState';
@@ -30,6 +32,11 @@ const DURATION_MAX = 20;
 const idOf = (game) => game.id ?? game.key;
 const titleOf = (game) => game.name.fr || 'Nouveau jeu';
 const euros = (n) => (typeof n === 'number' ? n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null);
+
+const SECTIONS = [
+  { published: true, title: 'En ligne', Icon: PublicIcon, color: 'success.main' },
+  { published: false, title: 'Brouillons', Icon: PublicOffIcon, color: 'text.secondary' },
+];
 
 let added = 0;
 const blankGame = () => ({
@@ -197,14 +204,19 @@ export default function GamesField({
     onChange(draft);
   };
 
-  // The open game is followed by identity; a game just saved gets its id, and is then found at its place.
+  // The open game is followed by identity. A new one gets its id and its alphabetical place from the save: it is the game of its
+  // name that was not there before, then followed by that id.
   const [open, setOpen] = useState(null);
-  const place = useRef(0);
-  const found = open === null ? -1 : games.findIndex((g) => idOf(g) === open);
-  if (found >= 0) place.current = found;
-  let index = found;
-  if (found < 0 && typeof open === 'string' && games[place.current]?.id != null) index = place.current;
+  const born = useRef({ id: null, name: '', before: new Set() });
+  let index = open === null ? -1 : games.findIndex((g) => idOf(g) === open);
+  if (index < 0 && typeof open === 'string') {
+    const { id, name, before } = born.current;
+    index = games.findIndex((g) => (id === null ? g.id !== null && !before.has(g.id) && g.name.fr === name : g.id === id));
+  }
   const game = games[index] || null;
+  if (game && typeof open === 'string') {
+    born.current = game.id === null ? { id: null, name: game.name.fr.trim(), before: new Set(games.map((g) => g.id)) } : { ...born.current, id: game.id };
+  }
 
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -213,7 +225,7 @@ export default function GamesField({
   const [focus, setFocus] = useState(null);
   const file = useRef(null);
   const editor = useRef(null);
-  const show = (next) => { setOpen(idOf(next)); place.current = latest.current.indexOf(next); };
+  const show = (next) => setOpen(idOf(next));
 
   const prefix = `${field.key}.`;
   const refusals = Object.entries(errors).filter(([path]) => path.startsWith(prefix)).map(([path, message]) => {
@@ -243,7 +255,6 @@ export default function GamesField({
   const add = () => {
     const blank = blankGame();
     write([...latest.current, blank]);
-    place.current = latest.current.length - 1;
     setOpen(blank.key);
   };
   const remove = () => {
@@ -299,35 +310,47 @@ export default function GamesField({
         </Alert>
       ) : null}
 
+      {games.length ? (
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {`${games.length} ${games.length > 1 ? 'jeux' : 'jeu'}`}
+        </Typography>
+      ) : null}
+
       {!games.length ? <EmptyState message="Aucun jeu" actionLabel="Ajouter un jeu" onAction={add} /> : (
         <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: 'minmax(0,1fr)', '@media (min-width:1100px)': { gridTemplateColumns: '270px minmax(0,1fr)' } }}>
-          <SortableList
-            items={games}
-            getKey={idOf}
-            label={titleOf}
-            onMove={(from, to) => write(moveItem(games, from, to))}
-            renderItem={(g, { index: at, handle, up, down }) => (
-              <Box>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  {handle}
-                  <ButtonBase
-                    onClick={() => show(g)}
-                    aria-current={g === game ? 'true' : undefined}
-                    sx={{ display: 'flex', flex: 1, minWidth: 0, gap: 1, minHeight: 56, p: 0.75, borderRadius: 2, justifyContent: 'flex-start', textAlign: 'left', bgcolor: g === game ? 'action.selected' : undefined }}
-                  >
-                    <Thumb media={mediaOf(g, g.mediaIds[0])} />
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{titleOf(g)}</Typography>
-                      <Typography variant="caption" sx={{ display: 'block', color: refusals.some((r) => r.at === at) ? 'error.main' : 'text.secondary' }}>
-                        {[g.published ? 'En ligne' : 'Brouillon', g.freeLabel, euros(g.price)].filter(Boolean).join(' · ')}
-                      </Typography>
-                    </Box>
-                  </ButtonBase>
+          <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+            {SECTIONS.map(({
+              published, title, Icon, color,
+            }) => {
+              // The refusals come back by the game's place in the whole list, not in its section.
+              const rows = games.map((g, at) => ({ g, at })).filter(({ g }) => Boolean(g.published) === published);
+              return (
+                <Box key={title} component="section" aria-label={title} sx={{ minWidth: 0 }}>
+                  <Typography component="h3" variant="body2" sx={{ fontWeight: 600, px: 0.75, pb: 0.5 }}>{`${title} · ${rows.length}`}</Typography>
+                  <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                    {rows.map(({ g, at }) => (
+                      <li key={idOf(g)}>
+                        <ButtonBase
+                          onClick={() => show(g)}
+                          aria-current={g === game ? 'true' : undefined}
+                          sx={{ display: 'flex', width: '100%', gap: 1, minHeight: 56, p: 0.75, borderRadius: 2, justifyContent: 'flex-start', textAlign: 'left', bgcolor: g === game ? 'action.selected' : undefined }}
+                        >
+                          <Thumb media={mediaOf(g, g.mediaIds[0])} />
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere', color: refusals.some((e) => e.at === at) ? 'error.main' : undefined }}>{titleOf(g)}</Typography>
+                            <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
+                              {[g.freeLabel, euros(g.price)].filter(Boolean).join(' · ')}
+                            </Typography>
+                          </Box>
+                          <Icon aria-hidden="true" fontSize="small" sx={{ flexShrink: 0, color }} />
+                        </ButtonBase>
+                      </li>
+                    ))}
+                  </Box>
                 </Box>
-                {g === game ? <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', pt: 0.5 }}>{up}{down}</Box> : null}
-              </Box>
-            )}
-          />
+              );
+            })}
+          </Box>
           <Box ref={editor} sx={{ minWidth: 0, scrollMarginTop: 'var(--gf-page-bar-bottom, 140px)' }}>
             {game ? (
               <GameEditor

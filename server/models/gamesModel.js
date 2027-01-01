@@ -2,6 +2,8 @@
  * `guest_games` and `guest_game_loans` (specs/guest-app/guest-app-game-library.md §5). A factory: the plugin builds it on `ctx.db`, tests on an in-memory database.
  */
 
+const { byName } = require('../games');
+
 const fromRow = (row) => (row ? {
   ...row, name: JSON.parse(row.name), body: JSON.parse(row.body), mediaIds: JSON.parse(row.mediaIds), published: Number(row.published) === 1,
 } : null);
@@ -13,7 +15,7 @@ const LOAN_COLUMNS = Object.freeze(['gameId', 'reservationId', 'status', 'reserv
 
 function createGamesModel(db) {
   const get = (id) => fromRow(db.prepare('SELECT * FROM guest_games WHERE id = ?').get(Number(id)));
-  const all = () => db.prepare('SELECT * FROM guest_games ORDER BY sortOrder, id').all().map(fromRow);
+  const all = () => db.prepare('SELECT * FROM guest_games').all().map(fromRow).sort(byName());
   const loan = (id) => db.prepare('SELECT * FROM guest_game_loans WHERE id = ?').get(Number(id)) || null;
 
   return {
@@ -23,11 +25,11 @@ function createGamesModel(db) {
     published: () => all().filter((g) => g.published),
     countPublished: () => db.prepare('SELECT COUNT(*) AS n FROM guest_games WHERE published = 1').get().n,
 
-    /** A new game is a draft, after the last one. */
+    /** A new game is a draft. `sortOrder`, a required column, is no longer read: the order is the names'. */
     insert(game, { now }) {
       const at = now.toISOString();
       const { lastInsertRowid } = db.prepare(`INSERT INTO guest_games (${COLUMNS.join(', ')}, sortOrder, createdAt, updatedAt)
-        VALUES (${COLUMNS.map(() => '?').join(', ')}, (SELECT COALESCE(MAX(sortOrder) + 1, 0) FROM guest_games), ?, ?)`).run(...valuesOf(game), at, at);
+        VALUES (${COLUMNS.map(() => '?').join(', ')}, 0, ?, ?)`).run(...valuesOf(game), at, at);
       return get(lastInsertRowid);
     },
 
@@ -45,11 +47,6 @@ function createGamesModel(db) {
     removeCopy(id) {
       db.prepare('UPDATE guest_games SET copies = MAX(copies - 1, 0) WHERE id = ?').run(Number(id));
       db.prepare('UPDATE guest_games SET published = 0 WHERE id = ? AND copies = 0 AND url IS NULL').run(Number(id));
-    },
-
-    setOrder(ids) {
-      const write = db.prepare('UPDATE guest_games SET sortOrder = ? WHERE id = ?');
-      db.transaction(() => ids.forEach((id, order) => write.run(order, id)))();
     },
 
     remove: (id) => db.prepare('DELETE FROM guest_games WHERE id = ?').run(Number(id)).changes > 0,

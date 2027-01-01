@@ -21,7 +21,7 @@ const { fail } = require('../refusals');
 const { shopState } = require('./shopController');
 const { isObject, positiveInt } = require('./inputShape');
 const {
-  GameRefusal, agesLabel, amountLabel, badge, guestWords, onlineRefusals, pick, playersLabel, staffWords, validateGame,
+  GameRefusal, agesLabel, amountLabel, badge, byName, guestWords, onlineRefusals, pick, playersLabel, staffWords, validateGame,
 } = require('../games');
 const { PUSH_CHANNEL, orderLines, releaseAt } = require('../gameLoans');
 const { createGameRecipe } = require('../gameRecipe');
@@ -150,7 +150,7 @@ function buildGamesController({
       loan.billing ? settled(loan.billing, orderedCents(loan.orderId) || game.priceCents) : null,
     ].filter(Boolean).join(' · ');
 
-    const list = shown.map((game) => {
+    const list = [...shown].sort(byName(lang)).map((game) => {
       const price = game.priceCents || null;
       const covering = price && real ? loans().coveringOf(real, game.id) : null;
       const ordered = Boolean(covering);
@@ -519,7 +519,7 @@ function buildGamesController({
 
   // ---------------------------------------------------------------- the Studio
 
-  /** The library as the Studio's `games` field holds it, in the list's order. */
+  /** The library as the Studio's `games` field holds it, in alphabetical order. */
   function studioValue() {
     const mediaOf = media().viewer();
     const held = loans().held(now());
@@ -587,13 +587,10 @@ function buildGamesController({
   function studioSave(list) {
     const at = now();
     list.filter((entry) => entry.removed).forEach(({ id }) => games().remove(id));
-    const ids = list.filter((entry) => !entry.removed).map(({ id, published, game }) => {
+    list.filter((entry) => !entry.removed).forEach(({ id, published, game }) => {
       const stored = id === null ? games().insert(game, { now: at }) : games().update(id, game, { now: at });
       games().setPublished(stored.id, published);
-      return stored.id;
     });
-    // A game imported while the screen was open is not in the list: it is kept, after the others.
-    games().setOrder([...ids, ...games().all().map((g) => g.id).filter((id) => !ids.includes(id))]);
   }
 
   async function importRecipe(req, res, next) {

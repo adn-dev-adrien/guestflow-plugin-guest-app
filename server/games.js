@@ -77,6 +77,12 @@ function validateGame(input) {
   };
 }
 
+/** The library's only order (rule 1): the name as read in `lang`, accents and case aside, then the oldest first. */
+const byName = (lang = 'fr') => {
+  const { compare } = new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
+  return (a, b) => compare(pick(a.name, lang), pick(b.name, lang)) || a.id - b.id;
+};
+
 /** Rule 4 — what a game still lacks to be online. */
 const onlineRefusals = (game) => [
   ...(game.mediaIds.length ? [] : [{ field: 'mediaIds', message: 'Il faut une photo pour mettre le jeu en ligne.' }]),
@@ -135,5 +141,5 @@ const guestWords = (refusal, lang) => refusal.custom || REFUSALS[refusal.code]?.
 const staffWords = (refusal) => refusal.custom || REFUSALS[refusal.code]?.[3] || REFUSALS[refusal.code]?.[1] || refusal.message;
 
 module.exports = {
-  KINDS, LIMITS, GameRefusal, agesLabel, amountLabel, badge, guestWords, onlineRefusals, pick, playersLabel, staffWords, validateGame,
+  KINDS, LIMITS, GameRefusal, agesLabel, amountLabel, badge, byName, guestWords, onlineRefusals, pick, playersLabel, staffWords, validateGame,
 };
