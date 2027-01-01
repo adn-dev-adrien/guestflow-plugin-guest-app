@@ -18,6 +18,7 @@ export default function GameFilterBar({ games, filters, onChange }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
   const who = useRef(null);
+  const search = useRef(null);
   const {
     age, players, kind, q,
   } = filters;
@@ -62,6 +63,7 @@ export default function GameFilterBar({ games, filters, onChange }) {
           <label className="search">
             <Icon name="search" />
             <input
+              ref={search}
               type="search"
               value={q}
               onChange={(e) => onChange({ ...filters, q: e.target.value })}
@@ -72,7 +74,7 @@ export default function GameFilterBar({ games, filters, onChange }) {
               autoCorrect="off"
               enterKeyHint="search"
             />
-            {q ? <button type="button" className="x" aria-label={t('games.searchClear')} onClick={() => onChange({ ...filters, q: '' })}><Icon name="x" /></button> : null}
+            {q ? <button type="button" className="x" aria-label={t('games.searchClear')} onClick={() => { onChange({ ...filters, q: '' }); search.current.focus(); }}><Icon name="x" /></button> : null}
           </label>
           <button ref={who} type="button" className="gwho" aria-haspopup="dialog" onClick={() => setAsking(true)}>
             <b>{on ? chosen[0] : t('games.who')}</b>

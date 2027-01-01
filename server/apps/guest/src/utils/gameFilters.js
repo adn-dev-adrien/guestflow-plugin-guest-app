@@ -20,7 +20,7 @@ export const kindsOf = (games) => (games.some((g) => g.kind === 'digital' || g.k
   ? Object.keys(KINDS).filter((kind) => kind !== 'all' && games.some(KINDS[kind]))
   : []);
 
-const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘]/g, "'").toLowerCase().trim();
 
 // The last age, 14, means « 14 and over »: every game without a maximum below it.
 const fitsAge = (g, age) => age === null || ((age === 14 || g.minAge <= age) && (g.maxAge === null || g.maxAge >= age));

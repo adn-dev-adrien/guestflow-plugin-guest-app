@@ -64,6 +64,18 @@ describe('« Ludothèque » band', () => {
     expect(screen.getByText('2 jeux')).toBeInTheDocument();
   });
 
+  it('finds a curly apostrophe typed straight, and its cross gives the field back', async () => {
+    openGames({ 'GET /games': library([game(), game({ id: 2, name: 'Tour d’équilibre' })]) });
+    const user = userEvent.setup();
+    const search = await screen.findByRole('searchbox', { name: 'Chercher un jeu' });
+    await user.type(search, "d'equi");
+    expect(screen.getByText('1 jeu')).toBeInTheDocument();
+    expect(card('Mölkky')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Effacer la recherche' }));
+    expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
+  });
+
   it('offers the type once a phone game is listed', async () => {
     openGames({ 'GET /games': library([game(), game({ id: 2, name: 'Kelzik', kind: 'digital', borrowable: false })]) });
     const user = userEvent.setup();

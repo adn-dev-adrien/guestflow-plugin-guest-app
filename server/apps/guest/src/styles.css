@@ -517,7 +517,7 @@ summary::-webkit-details-marker{display:none}
 .banner .chiprow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .sheet .stock{display:flex;gap:6px;flex-wrap:wrap}
 .app.wide .main{max-width:none}
-.app.desk .scroll>.pad,.app.desk .scroll>.stickhead{max-width:1200px;margin-left:auto;margin-right:auto;width:100%}
+.app.desk .scroll>.gask,.app.desk .scroll>.pad,.app.desk .scroll>.stickhead{max-width:1200px;margin-left:auto;margin-right:auto;width:100%}
 /* specs/guest-app/guest-app-bath-home-scheduling.md §6 — the home's bath card: the night ground, its words over it, its buttons stacked at one height. */
 .bathcard{position:relative;margin:14px 16px 0;border-radius:4px;overflow:hidden;color:#F5F0E6;isolation:isolate}
 .bathcard .bg{position:absolute;inset:0;z-index:-1}
@@ -1090,7 +1090,8 @@ div.slot.own{cursor:default}
 .gopts .zero,.gkinds .zero{opacity:.38}
 .gfoot{display:flex;justify-content:space-between;gap:10px;padding-top:4px}
 .gfoot .btn:last-child{flex:1}
-@media (max-width:359px){.gopts{gap:3px}.gbar.on .search>svg{display:none}}
+.app:not(.wide) .gbar.on .search>svg{display:none}
+@media (max-width:359px){.gopts{gap:3px}}
 .gcount{margin:6px 0 0;font:400 18px/1.2 var(--display);color:var(--sapin)}
 .shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
 .app.wide .shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
