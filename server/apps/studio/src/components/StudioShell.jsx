@@ -1,5 +1,5 @@
 /**
- * StudioShell — the studio's frame (rules 47-48, specs/guest-app/guest-app-studio-subject-interface.md rule 15): a top bar (« Studio du livret », back to GuestFlow), a
+ * StudioShell — the studio's frame (rules 47-48, specs/guest-app/guest-app-studio-subject-interface.md rule 15): a top bar (« Studio du livret », the guest app's demo in a new tab, back to GuestFlow), a
  * side navigation read from `GET /studio/subjects` — « Lieux » (every instance of every `places` subject, by subject order then name, greyed when out of the app), the
  * screens of the place chosen, then each other group (« Réglages »: the singleton subjects' screens) — and the screen. From 900 px the navigation is a column.
  * « Statistiques » closes the column with « Utilisation de l'appli » (specs/guest-app/guest-app-usage.md rule 13), of no subject. Below 900 px,
@@ -16,11 +16,13 @@ import {
 import { useTheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import PhoneIphoneOutlinedIcon from '@mui/icons-material/PhoneIphoneOutlined';
 import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined';
 import PlaceList from './PlaceList';
 import { ScreenIcon } from './StudioIcon';
 import { PageTitleProvider, usePageTitle } from '@guestflow/hooks/usePageTitle';
 import { useGuardedNavigate } from '../hooks/useDirtyGuard';
+import { api } from '../services/api';
 import { USAGE_PATH, firstPlace, parsePath, screenPath } from '../utils/studioPaths';
 
 const NAV_WIDTH = 248;
@@ -117,6 +119,9 @@ function StudioFrame({ groups, children }) {
             <IconButton edge="start" aria-label="Ouvrir le menu du studio" onClick={() => setOpen(true)} sx={{ width: 44, height: 44 }}><MenuIcon /></IconButton>
           ) : null}
           <Typography component="h1" sx={{ fontFamily: theme.typography.pageTitle?.fontFamily, fontWeight: 600, fontSize: 20, flex: 1 }} noWrap>{(phone && pageTitle) || 'Studio du livret'}</Typography>
+          <Tooltip title="Ouvrir la démo de l’appli séjour">
+            <IconButton component="a" href={api.demoOpenUrl} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir la démo de l’appli séjour" sx={{ width: 44, height: 44 }}><PhoneIphoneOutlinedIcon /></IconButton>
+          </Tooltip>
           <Tooltip title="Retour à GuestFlow">
             <IconButton component="a" href="/" aria-label="Retour à GuestFlow" sx={{ width: 44, height: 44 }}><ArrowBackIcon /></IconButton>
           </Tooltip>
