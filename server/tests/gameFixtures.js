@@ -36,8 +36,11 @@ function reset() {
 /** `open` options of a stay leaving tomorrow in Paris, whose day the library reads: `seedStay` dates by the machine's, already the next one east of it. */
 const LEAVING = { stay: { start: -2, end: 1 }, leavesTomorrow: true };
 
+/** In residence at any hour: east of Paris, the machine's yesterday can be Paris's today, whose arrival at 16:00 may be still to come. */
+const RESIDENT = { start: -2, end: 3 };
+
 /** A resident stay with its session: `{ stayId, call, pushes, card, close }`. */
-async function open({ stay = {}, propertyId = 1, settings = {}, leavesTomorrow = false, ...options } = {}) {
+async function open({ stay = RESIDENT, propertyId = 1, settings = {}, leavesTomorrow = false, ...options } = {}) {
   const stayId = fx.seedStay({ propertyId, ...stay });
   if (leavesTomorrow) db.prepare('UPDATE reservations SET endDate = ? WHERE id = ?').run(addDays(parisDate(new Date()), 1), stayId);
   const card = fx.fakeProvider();
