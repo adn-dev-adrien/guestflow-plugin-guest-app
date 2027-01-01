@@ -1090,7 +1090,7 @@ div.slot.own{cursor:default}
 .gopts .zero,.gkinds .zero{opacity:.38}
 .gfoot{display:flex;justify-content:space-between;gap:10px;padding-top:4px}
 .gfoot .btn:last-child{flex:1}
-@media (max-width:359px){.gopts{gap:3px}}
+@media (max-width:359px){.gopts{gap:3px}.gbar.on .search>svg{display:none}}
 .gcount{margin:6px 0 0;font:400 18px/1.2 var(--display);color:var(--sapin)}
 .shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
 .app.wide .shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
