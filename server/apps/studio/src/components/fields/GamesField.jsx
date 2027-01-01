@@ -197,13 +197,19 @@ export default function GamesField({
     onChange(draft);
   };
 
-  // The open game is followed by identity; a game just saved gets its id and its alphabetical place, and is then found by its name.
+  // The open game is followed by identity. A new one gets its id and its alphabetical place from the save: it is the game of its
+  // name that was not there before, then followed by that id.
   const [open, setOpen] = useState(null);
-  const openName = useRef('');
+  const born = useRef({ id: null, name: '', before: new Set() });
   let index = open === null ? -1 : games.findIndex((g) => idOf(g) === open);
-  if (index < 0 && typeof open === 'string') index = games.findLastIndex((g) => g.id !== null && g.name.fr === openName.current);
+  if (index < 0 && typeof open === 'string') {
+    const { id, name, before } = born.current;
+    index = games.findIndex((g) => (id === null ? g.id !== null && !before.has(g.id) && g.name.fr === name : g.id === id));
+  }
   const game = games[index] || null;
-  if (game) openName.current = game.name.fr.trim();
+  if (game && typeof open === 'string') {
+    born.current = game.id === null ? { id: null, name: game.name.fr.trim(), before: new Set(games.map((g) => g.id)) } : { ...born.current, id: game.id };
+  }
 
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);

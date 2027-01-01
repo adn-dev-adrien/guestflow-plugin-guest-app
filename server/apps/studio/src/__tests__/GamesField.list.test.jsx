@@ -31,7 +31,16 @@ it('keeps a new game open once saved, at its alphabetical place', async () => {
   fireEvent.change(screen.getAllByLabelText(/^Français/)[0], { target: { value: 'Awalé ' } });
   await userEvent.click(save());
   expect(await row('Awalé')).toHaveAttribute('aria-current', 'true');
-  expect(screen.getByRole('region', { name: 'Awalé' })).toBeInTheDocument();
+  fireEvent.change(screen.getAllByLabelText(/^Français/)[0], { target: { value: 'Awalé géant' } });
+  expect(screen.getByRole('region', { name: 'Awalé géant' })).toBeInTheDocument();
+});
+
+it('opens no other game when a new one of the same name is cancelled', async () => {
+  renderGames([game()]);
+  await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un jeu' }));
+  fireEvent.change(screen.getAllByLabelText(/^Français/)[0], { target: { value: 'Les petits chevaux' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+  expect(screen.queryByRole('region', { name: 'Les petits chevaux' })).toBeNull();
 });
 
 it('says « Aucun jeu » and adds the first one', async () => {
