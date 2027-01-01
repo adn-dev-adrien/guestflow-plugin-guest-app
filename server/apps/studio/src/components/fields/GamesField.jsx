@@ -12,6 +12,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
+import PublicIcon from '@mui/icons-material/Public';
+import PublicOffIcon from '@mui/icons-material/PublicOff';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import ConfirmDialog from '@guestflow/components/ConfirmDialog';
 import EmptyState from '@guestflow/components/EmptyState';
@@ -30,6 +32,11 @@ const DURATION_MAX = 20;
 const idOf = (game) => game.id ?? game.key;
 const titleOf = (game) => game.name.fr || 'Nouveau jeu';
 const euros = (n) => (typeof n === 'number' ? n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null);
+
+const SECTIONS = [
+  { published: true, title: 'En ligne', Icon: PublicIcon, color: 'success.main' },
+  { published: false, title: 'Brouillons', Icon: PublicOffIcon, color: 'text.secondary' },
+];
 
 let added = 0;
 const blankGame = () => ({
@@ -305,30 +312,44 @@ export default function GamesField({
 
       {games.length ? (
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {`${games.length} ${games.length > 1 ? 'jeux' : 'jeu'} · ${games.filter((g) => g.published).length} en ligne`}
+          {`${games.length} ${games.length > 1 ? 'jeux' : 'jeu'}`}
         </Typography>
       ) : null}
 
       {!games.length ? <EmptyState message="Aucun jeu" actionLabel="Ajouter un jeu" onAction={add} /> : (
         <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: 'minmax(0,1fr)', '@media (min-width:1100px)': { gridTemplateColumns: '270px minmax(0,1fr)' } }}>
-          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, minWidth: 0 }}>
-            {games.map((g, at) => (
-              <li key={idOf(g)}>
-                <ButtonBase
-                  onClick={() => show(g)}
-                  aria-current={g === game ? 'true' : undefined}
-                  sx={{ display: 'flex', width: '100%', gap: 1, minHeight: 56, p: 0.75, borderRadius: 2, justifyContent: 'flex-start', textAlign: 'left', bgcolor: g === game ? 'action.selected' : undefined }}
-                >
-                  <Thumb media={mediaOf(g, g.mediaIds[0])} />
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{titleOf(g)}</Typography>
-                    <Typography variant="caption" sx={{ display: 'block', color: refusals.some((r) => r.at === at) ? 'error.main' : 'text.secondary' }}>
-                      {[g.published ? 'En ligne' : 'Brouillon', g.freeLabel, euros(g.price)].filter(Boolean).join(' · ')}
-                    </Typography>
+          <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+            {SECTIONS.map(({
+              published, title, Icon, color,
+            }) => {
+              // The refusals come back by the game's place in the whole list, not in its section.
+              const rows = games.map((g, at) => ({ g, at })).filter(({ g }) => Boolean(g.published) === published);
+              return (
+                <Box key={title} component="section" aria-label={title} sx={{ minWidth: 0 }}>
+                  <Typography component="h3" variant="body2" sx={{ fontWeight: 600, px: 0.75, pb: 0.5 }}>{`${title} · ${rows.length}`}</Typography>
+                  <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                    {rows.map(({ g, at }) => (
+                      <li key={idOf(g)}>
+                        <ButtonBase
+                          onClick={() => show(g)}
+                          aria-current={g === game ? 'true' : undefined}
+                          sx={{ display: 'flex', width: '100%', gap: 1, minHeight: 56, p: 0.75, borderRadius: 2, justifyContent: 'flex-start', textAlign: 'left', bgcolor: g === game ? 'action.selected' : undefined }}
+                        >
+                          <Thumb media={mediaOf(g, g.mediaIds[0])} />
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere', color: refusals.some((e) => e.at === at) ? 'error.main' : undefined }}>{titleOf(g)}</Typography>
+                            <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
+                              {[g.freeLabel, euros(g.price)].filter(Boolean).join(' · ')}
+                            </Typography>
+                          </Box>
+                          <Icon aria-hidden="true" fontSize="small" sx={{ flexShrink: 0, color }} />
+                        </ButtonBase>
+                      </li>
+                    ))}
                   </Box>
-                </ButtonBase>
-              </li>
-            ))}
+                </Box>
+              );
+            })}
           </Box>
           <Box ref={editor} sx={{ minWidth: 0, scrollMarginTop: 'var(--gf-page-bar-bottom, 140px)' }}>
             {game ? (

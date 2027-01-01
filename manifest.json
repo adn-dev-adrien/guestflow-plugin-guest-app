@@ -613,7 +613,7 @@
       "Demande le SDK 2.102.0 de GuestFlow."
     ],
     "1.48.0": [
-      "Studio, « Ludothèque » : le nombre de jeux et de jeux en ligne s’affiche au-dessus de la liste.",
+      "Studio, « Ludothèque » : les jeux en ligne et les brouillons ont chacun leur section, leur logo et leur nombre ; le total s’affiche au-dessus.",
       "« Ludothèque » : les jeux se rangent seuls par ordre alphabétique, dans le Studio et dans l’appli séjour ; le classement à la main disparaît.",
       "Demande le SDK 2.102.0 de GuestFlow."
     ]

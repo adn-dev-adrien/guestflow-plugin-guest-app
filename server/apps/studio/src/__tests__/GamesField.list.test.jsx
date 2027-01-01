@@ -6,11 +6,14 @@ import {
   game, gamesScreen, renderGames, row, save, sent, type,
 } from './gamesFixtures';
 
-it('shows each game with its state, free copies and price, then the open one', async () => {
+it('shows each game in its section, with its free copies and price, then the open one', async () => {
   renderGames([game(), game({ id: 2, name: { fr: 'Le molkky', en: '' }, published: false, price: 4, freeLabel: null })]);
   const first = await row('Les petits chevaux');
-  expect(first).toHaveTextContent('En ligne · 1 sur 2 disponible');
-  expect((await row('Le molkky')).textContent).toMatch(/Brouillon · 4,00\s€/);
+  const online = within(screen.getByRole('region', { name: 'En ligne' }));
+  const drafts = within(screen.getByRole('region', { name: 'Brouillons' }));
+  expect(online.getAllByRole('button')).toEqual([first]);
+  expect(first).toHaveTextContent('1 sur 2 disponible');
+  expect(drafts.getByRole('button', { name: /^Le molkky/ }).textContent).toMatch(/4,00\s€/);
   await userEvent.click(first);
   expect(screen.getByRole('region', { name: 'Les petits chevaux' })).toBeInTheDocument();
 });
@@ -50,13 +53,14 @@ it('says « Aucun jeu » and adds the first one', async () => {
   expect(within(screen.getByRole('region', { name: 'Nouveau jeu' })).getByRole('button', { name: 'Brouillon' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-it('counts the games and those online, and follows the draft', async () => {
+it('counts the games and those of each section, which follow the draft', async () => {
+  const counts = () => screen.getAllByText(/^(\d+ jeux?|En ligne · \d+|Brouillons · \d+)$/).map((e) => e.textContent);
   renderGames([game(), game({ id: 2, name: { fr: 'Le molkky', en: '' }, published: false })]);
-  expect(await screen.findByText('2 jeux · 1 en ligne')).toBeInTheDocument();
   await userEvent.click(await row('Le molkky'));
+  expect(counts()).toEqual(['2 jeux', 'En ligne · 1', 'Brouillons · 1']);
   await userEvent.click(within(screen.getByRole('region', { name: 'Le molkky' })).getByRole('button', { name: 'En ligne' }));
-  expect(screen.getByText('2 jeux · 2 en ligne')).toBeInTheDocument();
+  expect(counts()).toEqual(['2 jeux', 'En ligne · 2', 'Brouillons · 0']);
   await userEvent.click(screen.getByRole('button', { name: 'Retirer ce jeu' }));
   await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Retirer/ }));
-  expect(await screen.findByText('1 jeu · 1 en ligne')).toBeInTheDocument();
+  expect(counts()).toEqual(['1 jeu', 'En ligne · 1', 'Brouillons · 0']);
 });
