@@ -1,1 +1,1 @@
-- Studio, « Ludothèque » : la fiche ouverte reste visible à droite de la liste, même pour un jeu tout en bas.
+- Studio, « Ludothèque » : la liste et la fiche ouverte défilent chacune de leur côté ; la fiche reste visible à droite, même pour un jeu tout en bas.
