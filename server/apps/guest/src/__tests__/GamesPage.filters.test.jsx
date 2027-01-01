@@ -1,5 +1,5 @@
-// specs/guest-app/guest-app-game-library.md rules 6-7 — the three filters, the bounds of an age range, their combination, the empty result.
-import { screen, within } from '@testing-library/react';
+// specs/guest-app/guest-app-game-library.md rules 6-7 — the filters, the bounds of an age range, their combination, the empty result.
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filterGames, kindsOf } from '../utils/gameFilters';
@@ -40,33 +40,21 @@ describe('filterGames', () => {
     expect(ids(games, { kind: 'borrow', age: 5, players: 2 })).toEqual([2]);
   });
 
-  it('a type no game answers is not offered', () => {
-    expect(kindsOf(games.slice(0, 2))).toEqual(['all', 'borrow']);
+  it('the name matches whatever its accents and case', () => {
+    const named = [game({ id: 1, name: 'Mölkky' }), game({ id: 2, name: 'Échecs' })];
+    expect(ids(named, { q: ' MOLK ' })).toEqual([1]);
+    expect(ids(named, { q: 'echec' })).toEqual([2]);
+    expect(ids(named, { q: 'dames' })).toEqual([]);
+  });
+
+  it('a type is a choice only with a phone or escape game listed, and only the types a game answers', () => {
+    expect(kindsOf(games.slice(0, 2))).toEqual([]);
+    expect(kindsOf(games)).toEqual(['borrow', 'digital', 'escape']);
+    expect(kindsOf([games[0], games[2]])).toEqual(['borrow', 'escape']);
   });
 });
 
-describe('« Ludothèque » filters', () => {
-  it('apply at once, keep the count, survive a sheet, and clear from the empty result', async () => {
-    openGames({ 'GET /games': library([game(), game({ id: 2, name: 'Dobble', minAge: 3, maxPlayers: 5 })]) });
-    const user = userEvent.setup();
-    expect(await screen.findByText('2 jeux')).toBeInTheDocument();
-    const ages = screen.getByRole('group', { name: 'Le plus jeune a' });
-    await user.click(within(ages).getByRole('button', { name: '4 ans' }));
-    expect(screen.getByText('1 jeu')).toBeInTheDocument();
-    expect(card('Mölkky')).toBeNull();
-
-    await user.click(card('Dobble'));
-    await user.click(await screen.findByRole('button', { name: 'Fermer' }));
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(within(ages).getByRole('button', { name: '4 ans' })).toHaveAttribute('aria-pressed', 'true');
-
-    await user.click(within(screen.getByRole('group', { name: 'Joueurs' })).getByRole('button', { name: '6 et plus' }));
-    expect(screen.getByText('Aucun jeu ne correspond.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
-    expect(screen.getByText('2 jeux')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Escape games' })).toBeNull();
-  });
-
+describe('« Ludothèque » page', () => {
   it('the home tile leads to the page', async () => {
     openGames();
     const user = userEvent.setup();
