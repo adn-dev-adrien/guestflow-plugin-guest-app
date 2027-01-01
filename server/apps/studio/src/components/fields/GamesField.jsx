@@ -240,15 +240,17 @@ export default function GamesField({
     show(games[first.at]);
     setFocus({ name: first.name });
   }, [errors]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Side by side, the opened game shows from its top; stacked, it is below the list and comes to the screen. Before the focus, which scrolls to its field.
+  useEffect(() => {
+    if (open === null || !editor.current) return;
+    editor.current.scrollTop = 0;
+    if (window.matchMedia?.('(max-width: 1099.95px)').matches) editor.current.scrollIntoView?.({ block: 'start' });
+  }, [open]);
   useEffect(() => {
     if (!focus) return;
     const target = editor.current?.querySelector(`[data-field="${focus.name}"]`);
     target?.querySelector('input:not([type="file"]), textarea, button:not(:disabled)')?.focus();
   }, [focus]);
-  // Stacked, the opened game is below the list: it comes to the screen.
-  useEffect(() => {
-    if (open !== null && window.matchMedia?.('(max-width: 1099.95px)').matches) editor.current?.scrollIntoView?.({ block: 'start' });
-  }, [open]);
 
   // A photo sent for a game reaches it, even when another one was opened meanwhile.
   const change = (id) => (patch) => write(latest.current.map((g) => (idOf(g) === id ? { ...g, ...(typeof patch === 'function' ? patch(g) : patch) } : g)));
@@ -351,7 +353,17 @@ export default function GamesField({
               );
             })}
           </Box>
-          <Box ref={editor} sx={{ minWidth: 0, scrollMarginTop: 'var(--gf-page-bar-bottom, 140px)' }}>
+          {/* Beside a long list, the open game stays in view and scrolls on its own; the padding keeps its shadow whole. */}
+          <Box
+            ref={editor}
+            sx={{
+              minWidth: 0,
+              scrollMarginTop: 'var(--gf-page-bar-bottom, 140px)',
+              '@media (min-width:1100px)': {
+                position: 'sticky', top: 'calc(var(--gf-page-bar-bottom, 140px) + 8px)', maxHeight: 'calc(100dvh - var(--gf-page-bar-bottom, 140px) - 16px)', overflowY: 'auto', overscrollBehavior: 'contain', m: -1, p: 1,
+              },
+            }}
+          >
             {game ? (
               <GameEditor
                 key={`${idOf(game)}:${generation.current}`}
