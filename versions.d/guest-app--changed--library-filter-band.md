@@ -1,2 +1,0 @@
-- Ludothèque : une seule barre pour chercher un jeu par son nom et dire qui joue (joueurs, âge du plus jeune).
-- Écran « Modules » d’un logement : l’interrupteur et la place de la Ludothèque sont proposés.
