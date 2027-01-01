@@ -1,7 +1,7 @@
 {
   "id": "guest-app",
   "name": "Application clients",
-  "version": "1.48.0",
+  "version": "1.48.1",
   "description": "L’application « Mon séjour » des clients : livret d’accueil, portail, Soliomap et boutique du séjour.",
   "icon": "door",
   "group": "stay",
@@ -615,6 +615,10 @@
     "1.48.0": [
       "Studio, « Ludothèque » : les jeux en ligne et les brouillons ont chacun leur section, leur logo et leur nombre ; le total s’affiche au-dessus.",
       "« Ludothèque » : les jeux se rangent seuls par ordre alphabétique, dans le Studio et dans l’appli séjour ; le classement à la main disparaît.",
+      "Demande le SDK 2.102.0 de GuestFlow."
+    ],
+    "1.48.1": [
+      "Studio, « Ludothèque » : la liste et la fiche ouverte défilent chacune de leur côté ; la fiche reste visible à droite, même pour un jeu tout en bas.",
       "Demande le SDK 2.102.0 de GuestFlow."
     ]
   }
