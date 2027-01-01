@@ -9,11 +9,13 @@
 const stayModules = require('../../modules');
 const { textOf } = require('../util');
 
-// specs/guest-app/guest-app-prepare-stay.md rule 12 — the lodging's declaration is GuestFlow's and names no module newer than it: the plugin
-// offers its own card wherever a lodging is offered « Venir au domaine ».
+// specs/guest-app/guest-app-prepare-stay.md rule 12, guest-app-game-library.md rule 5 — the lodging's declaration is GuestFlow's and names no
+// module newer than it: the plugin offers its own wherever a lodging is offered « Venir au domaine ».
+const OWN_MODULES = Object.freeze(['prepareStay', 'games']);
 const offeredOf = (def, frame) => {
   const { offered } = frame.subject.modules;
-  return def.catalogue === stayModules && offered.includes('comeToEstate') && !offered.includes('prepareStay') ? [...offered, 'prepareStay'] : offered;
+  if (def.catalogue !== stayModules || !offered.includes('comeToEstate')) return offered;
+  return [...offered, ...OWN_MODULES.filter((key) => !offered.includes(key))];
 };
 
 module.exports = {
@@ -34,7 +36,7 @@ module.exports = {
         hint: entry.hint,
         icon: entry.icon,
         locked: locked.includes(key),
-        tile: tiles.includes(key),
+        tile: tiles.includes(key) || key === 'games',
         warning: on && prerequisite && entry.unmet && !prerequisite(facts) ? entry.unmet : null,
       };
     });
