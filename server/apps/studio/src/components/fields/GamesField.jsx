@@ -184,6 +184,13 @@ function GameEditor({
   );
 }
 
+// Side by side, the list and the open game each scroll in the height left under the page bar; the padding keeps the focus rings and the shadow whole.
+const PANE = {
+  '@media (min-width:1100px)': {
+    maxHeight: 'calc(100dvh - var(--gf-page-bar-bottom, 140px) - 16px)', overflowY: 'auto', m: -1, p: 1, scrollMarginTop: 'calc(var(--gf-page-bar-bottom, 140px) + 8px)', scrollMarginBottom: '8px',
+  },
+};
+
 export default function GamesField({
   field, value, onChange, error, errors = {}, ctx,
 }) {
@@ -240,15 +247,17 @@ export default function GamesField({
     show(games[first.at]);
     setFocus({ name: first.name });
   }, [errors]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The opened game comes to the screen, from its top: below the list when stacked, beside it otherwise. Before the focus, which scrolls to its field.
+  useEffect(() => {
+    if (open === null || !editor.current) return;
+    editor.current.scrollTop = 0;
+    editor.current.scrollIntoView?.({ block: window.matchMedia?.('(max-width: 1099.95px)').matches ? 'start' : 'nearest' });
+  }, [open]);
   useEffect(() => {
     if (!focus) return;
     const target = editor.current?.querySelector(`[data-field="${focus.name}"]`);
     target?.querySelector('input:not([type="file"]), textarea, button:not(:disabled)')?.focus();
   }, [focus]);
-  // Stacked, the opened game is below the list: it comes to the screen.
-  useEffect(() => {
-    if (open !== null && window.matchMedia?.('(max-width: 1099.95px)').matches) editor.current?.scrollIntoView?.({ block: 'start' });
-  }, [open]);
 
   // A photo sent for a game reaches it, even when another one was opened meanwhile.
   const change = (id) => (patch) => write(latest.current.map((g) => (idOf(g) === id ? { ...g, ...(typeof patch === 'function' ? patch(g) : patch) } : g)));
@@ -318,7 +327,7 @@ export default function GamesField({
 
       {!games.length ? <EmptyState message="Aucun jeu" actionLabel="Ajouter un jeu" onAction={add} /> : (
         <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: 'minmax(0,1fr)', '@media (min-width:1100px)': { gridTemplateColumns: '270px minmax(0,1fr)' } }}>
-          <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+          <Box sx={{ display: 'grid', gap: 2, minWidth: 0, ...PANE }}>
             {SECTIONS.map(({
               published, title, Icon, color,
             }) => {
@@ -351,7 +360,7 @@ export default function GamesField({
               );
             })}
           </Box>
-          <Box ref={editor} sx={{ minWidth: 0, scrollMarginTop: 'var(--gf-page-bar-bottom, 140px)' }}>
+          <Box ref={editor} sx={{ minWidth: 0, scrollMarginTop: 'var(--gf-page-bar-bottom, 140px)', ...PANE }}>
             {game ? (
               <GameEditor
                 key={`${idOf(game)}:${generation.current}`}
