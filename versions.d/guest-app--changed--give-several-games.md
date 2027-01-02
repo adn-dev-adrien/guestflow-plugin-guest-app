@@ -1,0 +1,3 @@
+- Ludothèque : « Donner des jeux » remet plusieurs jeux à un client d’un seul coup, ou aucun si l’un d’eux n’est plus disponible.
+- Les jeux payants se règlent par une seule réponse, « à la note » ou « offrir ».
+- « Annuler » reprend tout le don.

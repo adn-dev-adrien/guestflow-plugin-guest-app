@@ -9,7 +9,7 @@ const {
 } = fx;
 
 const act = (ctx, id, action, body = {}) => ctx.call('POST', `${ADMIN}/game-loans/${id}/${action}`, body);
-const give = (ctx, gameId, extra = {}) => ctx.call('POST', `${ADMIN}/game-loans`, { gameId, reservationId: ctx.stayId, ...extra });
+const give = (ctx, gameId, extra = {}) => ctx.call('POST', `${ADMIN}/game-loans`, { gameIds: [gameId], reservationId: ctx.stayId, ...extra });
 const view = async (ctx) => (await ctx.call('GET', `${ADMIN}/game-loans`)).body;
 const withStay = (name, fn, options) => test(name, async () => {
   reset();
@@ -38,11 +38,11 @@ withStay('rule 32: giving a paid game asks how to settle; « Annuler » takes th
   const game = addGame({ priceCents: 400 });
   const asked = await give(ctx, game.id);
   assert.deepEqual([asked.status, asked.body.code], [422, 'BILLING_REQUIRED']);
-  const noted = await give(ctx, game.id, { billing: 'note' });
+  const noted = await give(ctx, game.id, { billing: 'note', acceptedTotalCents: 400 });
   assert.equal(noted.status, 200, JSON.stringify(noted.body));
   assert.equal(noted.body.view.out[0].billingLabel, '4,00\u00a0€ sur la note');
   assert.equal(gameLines(ctx.stayId).length, 1);
-  await act(ctx, noted.body.undoId, 'undo');
+  await act(ctx, noted.body.undoIds[0], 'undo');
   assert.deepEqual([gameLines(ctx.stayId), loanRows()[0].status], [[], 'cancelled']);
   const offered = await give(ctx, game.id, { billing: 'free' });
   assert.deepEqual([offered.body.view.out[0].billingLabel, gameLines(ctx.stayId)], ['Offert', []]);
@@ -51,7 +51,7 @@ withStay('rule 32: giving a paid game asks how to settle; « Annuler » takes th
 withStay('rules 22-24: the departure is refused until each game is answered; the replacement follows the answer', async (ctx) => {
   const game = addGame({ replacementCents: 2500 });
   assert.equal(ctx.api.gameSasView(ctx.stayId), null);
-  const { undoId: id } = (await give(ctx, game.id)).body;
+  const { undoIds: [id] } = (await give(ctx, game.id)).body;
   const [asked] = ctx.api.gameSasView(ctx.stayId);
   assert.deepEqual([asked.answer, asked.replacementLabel, asked.billed], [null, '25,00\u00a0€', null]);
   assert.equal(ctx.api.gameDepartureRefusal({ id: ctx.stayId }).body.code, 'GAMES_UNANSWERED');
@@ -70,7 +70,7 @@ withStay('rules 22-24: the departure is refused until each game is answered; the
 
 withStay('rules 19, 21: a stay over shows « Non rendu », and « Retirer du stock » is the administrator’s', async (ctx) => {
   const game = addGame({ copies: 2 });
-  const { undoId: id } = (await give(ctx, game.id)).body;
+  const { undoIds: [id] } = (await give(ctx, game.id)).body;
   db.prepare('UPDATE reservations SET startDate = ?, endDate = ? WHERE id = ?').run(fx.isoPlus(-5), fx.isoPlus(-1), ctx.stayId);
   ctx.staff.user = { roles: ['reception'] };
   const seen = await view(ctx);

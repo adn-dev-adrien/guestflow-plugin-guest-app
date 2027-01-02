@@ -6,7 +6,9 @@
  *   POST /public/v1/guest/games/:id/order            `{ payment: card | note }` (Idempotency-Key) → `{ orderId, status, games }` | `{ orderId, paymentUrl }`
  *   POST /public/v1/guest/games/loans/:id/cancel     → the fresh list
  *   GET  /api/guest-app/game-loans                   `{ available, summary, toHand, out, games, stays }` — admin and reception
- *   POST /api/guest-app/game-loans                   `{ gameId, reservationId, billing? }` → `{ view, message, undoId }`
+ *   POST /api/guest-app/game-loans                   `{ gameIds, reservationId, billing?, acceptedTotalCents? }` → `{ view, message, undoIds }`, all games or none;
+ *                                                    a refusal of one game carries `gameId`, `422 BILLING_REQUIRED` carries `toSettle`
+ *   POST /api/guest-app/game-loans/undo              `{ loanIds }` → `{ view, message }`, the whole gift taken back
  *   POST /api/guest-app/game-loans/:id/:action       hand | return | missing `{ bill }` | cancel | undo | scrap (admin) → `{ view, message, undoId }`
  *   POST /api/guest-app/games/import                 → `201 { games }` | `422 { errors: [{ path, message }] }`
  *   GET  /api/guest-app/games/recipe                 the `.zip`
@@ -34,6 +36,8 @@ const paymentProviders = sdk.coreModule('paymentProviders');
 const { isReceptionOnly } = sdk.coreModule('roles');
 
 const HOLD_MS = 30 * 60 * 1000;
+// specs/guest-app/guest-app-game-library.md rule 41.
+const GIFT_MAX = 50;
 const CLIENT_KEY = /^[A-Za-z0-9._:-]{8,100}$/;
 const ACTIONS = Object.freeze(['hand', 'return', 'missing', 'cancel', 'undo', 'scrap']);
 const PICKUP_DEFAULT = Object.freeze({ fr: 'Au bâtiment d’accueil', en: 'At the reception building' });
@@ -446,29 +450,51 @@ function buildGamesController({
         reservationId: stay.id,
         guestName: fullName(stay),
         lodgingName: lodgingName(stay),
-        orderedGameIds: lendable.filter((g) => g.priceCents && loans().coveringOf(stay.id, g.id)).map((g) => g.id),
       })),
     };
   }
 
   const staffRefusal = (res, err) => {
     if (!(err instanceof GameRefusal)) throw err;
-    return res.status(err.status).json({ error: staffWords(err), code: err.code === 'NOT_IN_RESIDENCE' ? 'STAY_NOT_IN_RESIDENCE' : err.code });
+    return res.status(err.status).json({
+      error: staffWords(err), code: err.code === 'NOT_IN_RESIDENCE' ? 'STAY_NOT_IN_RESIDENCE' : err.code, gameId: err.gameId, toSettle: err.toSettle,
+    });
   };
 
   const read = (req, res) => res.json(operatorView(req.user));
   const answer = (req, res, message, undoId = null) => res.json({ view: operatorView(req.user), message, undoId });
+  const actorOf = (user = {}) => user.firstName || user.name || user.username || null;
+  const idList = (list) => Array.isArray(list) && list.length >= 1 && list.length <= GIFT_MAX && list.every(positiveInt) && new Set(list).size === list.length;
   const nameOf = (loan) => (games().get(loan.gameId) || { name: { fr: 'Jeu' } }).name.fr;
 
   function give(req, res) {
-    const { gameId, reservationId, billing } = req.body || {};
-    if (!positiveInt(gameId) || !positiveInt(reservationId) || (billing !== undefined && billing !== null && !['note', 'free'].includes(billing))) {
+    const { gameIds, reservationId, billing, acceptedTotalCents } = req.body || {};
+    if (!idList(gameIds) || !positiveInt(reservationId) || (billing !== undefined && billing !== null && !['note', 'free'].includes(billing))) {
       return staffRefusal(res, new GameRefusal('INVALID_INPUT'));
     }
     try {
-      const loan = loans().give({ gameId: Number(gameId), reservationId: Number(reservationId), billing });
-      withdrawWaiting(loan.reservationId, loan.gameId, now());
-      return answer(req, res, `${nameOf(loan)} remis à ${fullName(loans().stayOf(loan.reservationId))}.`, loan.lastGesture ? loan.id : null);
+      const given = loans().give({
+        gameIds, reservationId, billing, acceptedTotalCents,
+      });
+      const at = now();
+      given.forEach((loan) => withdrawWaiting(loan.reservationId, loan.gameId, at));
+      const what = given.length === 1 ? nameOf(given[0]) : `${given.length} jeux`;
+      return res.json({
+        view: operatorView(req.user),
+        message: `${what} remis à ${fullName(loans().stayOf(reservationId))}.`,
+        undoIds: given.filter((loan) => loan.lastGesture).map((loan) => loan.id),
+      });
+    } catch (err) {
+      return staffRefusal(res, err);
+    }
+  }
+
+  function undoGift(req, res) {
+    const { loanIds } = req.body || {};
+    if (!idList(loanIds)) return staffRefusal(res, new GameRefusal('INVALID_INPUT'));
+    try {
+      const undone = loans().undoGift(loanIds, { actor: actorOf(req.user) });
+      return res.json({ view: operatorView(req.user), message: undone ? 'Don annulé.' : 'Rien à annuler.' });
     } catch (err) {
       return staffRefusal(res, err);
     }
@@ -480,8 +506,7 @@ function buildGamesController({
     // Rule 40 — removing a copy from the stock is the administrator's.
     if (action === 'scrap' && isReceptionOnly(req.user)) return res.status(403).json({ error: 'Réservé à l’administrateur.', code: 'FORBIDDEN' });
     const id = Number(req.params.id);
-    const user = req.user || {};
-    const options = { actor: user.firstName || user.name || user.username || null };
+    const options = { actor: actorOf(req.user) };
     try {
       let loan;
       if (action === 'missing') loan = loans().missing(id, { ...options, bill: (req.body || {}).bill });
@@ -613,7 +638,7 @@ function buildGamesController({
   }
 
   return {
-    guestRead, reserve, order, cancelOwn, paidNotice, read, give, act, sasView, departureRefusal, previewBody, studioValue, studioCheck, studioSave,
+    guestRead, reserve, order, cancelOwn, paidNotice, read, give, undoGift, act, sasView, departureRefusal, previewBody, studioValue, studioCheck, studioSave,
     receiveRecipe: receiveArchive(uploadsDir, 'path'), importRecipe, exportRecipe,
   };
 }
