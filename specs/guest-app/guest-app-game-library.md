@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | Implemented — 2026-12-31 (guest-app 1.44.0), filter band and Modules switch 2027-01-01 (1.47.0). **Draft amendment 2027-01-02**: several games given at once (rules 41-44, Q10, Q11) |
+| **Status** | Implemented — 2026-12-31 (guest-app 1.44.0), filter band and Modules switch 2027-01-01 (1.47.0). **Approved amendment 2027-01-02**: several games given at once (rules 41-44) |
 | **Branch** | `feature/guest-app-game-library` |
 | **Created** | 2026-12-31 |
 | **Author** | Adrien |
@@ -121,7 +121,7 @@ Rules marked (Qn) carry Adrien's answers of 2026-12-31 (§9). Rules marked (Pn) 
 39. A price changed later never changes an order already taken. A demo stay simulates the order like the shop's.
 40. The reception reads whether a game is « Payé », « Sur la note » or « Offert », and the price it is about to add; never the stay's other amounts.
 
-### 3.H Several games at once (amendment of 2027-01-02, Draft)
+### 3.H Several games at once (amendment approved on 2027-01-02)
 
 Rules 41 to 44 replace the « touch the game, touch the guest » of rule 16 and extend rules 17 and 38. Everything else of those rules holds.
 
@@ -246,8 +246,12 @@ Interactive mock-up: `docs/specs/guest-app-game-library.html` (the phone, the ho
 
 ## 9. Open questions
 
-- **Q10** Several paid games in one gift: one answer for all (proposed, rule 43), or one answer per game.
-- **Q11** One of the games is no longer free: nothing is given and the game is named (proposed, rule 42), or the others are given.
+None.
+
+### Resolved (2027-01-02, Adrien)
+
+- **Q10** Several paid games in one gift: one answer for all (rule 43).
+- **Q11** One of the games is no longer free: nothing is given and the game is named (rule 42).
 
 ### Resolved (2027-01-01, Adrien)
 
