@@ -27,6 +27,8 @@ bullets, shown to the operator when they update. The version is set by `prepare`
 `tools/livret/` imports the first welcome booklet through the studio's API, once, from a terminal; it is not shipped. Its tests:
 `GUESTFLOW_ROOT=<a GuestFlow checkout> node --test 'tools/livret/*.test.cjs'` (without the variable, those that render GuestFlow's mails are skipped).
 
+Specs: [specs/INDEX.md](specs/INDEX.md). A change that moves a behaviour updates its spec here, in the same pull request.
+
 Specification: `specs/plugins/plugin-repositories.md` in GuestFlow. The history before the first commit is there too.
 
 Licence: source available, all rights reserved ([LICENSE](LICENSE)).
