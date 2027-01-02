@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | Implemented — 2026-12-31 (guest-app 1.44.0), filter band and Modules switch 2027-01-01 (1.47.0) |
+| **Status** | Implemented — 2026-12-31 (guest-app 1.44.0), filter band and Modules switch 2027-01-01 (1.47.0). **Draft amendment 2027-01-02**: several games given at once (rules 41-44, Q10, Q11) |
 | **Branch** | `feature/guest-app-game-library` |
 | **Created** | 2026-12-31 |
 | **Author** | Adrien |
@@ -121,6 +121,19 @@ Rules marked (Qn) carry Adrien's answers of 2026-12-31 (§9). Rules marked (Pn) 
 39. A price changed later never changes an order already taken. A demo stay simulates the order like the shop's.
 40. The reception reads whether a game is « Payé », « Sur la note » or « Offert », and the price it is about to add; never the stay's other amounts.
 
+### 3.H Several games at once (amendment of 2027-01-02, Draft)
+
+Rules 41 to 44 replace the « touch the game, touch the guest » of rule 16 and extend rules 17 and 38. Everything else of those rules holds.
+
+41. « Donner des jeux » (the home's button and the dialog's title): the operator ticks one or several games, then « Choisir le client · 3 jeux », then touches the guest: done. A search never unticks a game.
+    The guest's step recalls the games ticked, and « Changer les jeux » goes back to them, still ticked. One copy of a game per gift, 50 games at most.
+42. The games of one gift are written in one transaction, on the server: all are given, or none. A refusal names the game at fault, unticks it and keeps the others ticked (Q11).
+    A game the guest had reserved becomes the loan, one they already hold changes nothing, as in rule 16.
+43. Paid games of the gift not ordered yet ask one question for all of them: « Ajouter 7,50 € à la note » or « Offrir » (Q10). The total is the server's, and each game keeps its own order and its own line on the note.
+    The price accepted is the one shown: a price changed meanwhile asks again.
+44. The toast says « 3 jeux remis à Jean Martin. » (one game: its name). Its « Annuler » takes back the whole gift, lines on the note included, in one transaction, once.
+    A game the guest already held is left out of it; one whose loan changed since the gift is left as it is.
+
 **Edge cases:**
 - Two guests take the last copy together → the second is told « Ce jeu vient d’être réservé ».
 - Offline → the games read once stay readable, « Réserver » asks for the network.
@@ -162,6 +175,8 @@ Everything lives in the `guest-app` plugin's own repository: one plugin to publi
 | App | File | T/C | Responsibility |
 |---|---|---|---|
 | GuestFlow | `client/src/plugins/guest-app/GameLoansHomeLine.jsx` | C | Rules 15-19, « Donner un jeu » in a `FormDialog` |
+| GuestFlow | `client/src/plugins/guest-app/GiveGamesDialog.jsx` | C | Rules 41-43: the games ticked, the guest, the settlement; taken out of `GameLoansHomeLine.jsx` |
+| GuestFlow | `client/src/plugins/guest-app/guestAppApi.js` | T | `giveGames`, `undoGameLoans` (rules 41-44) |
 | GuestFlow | `client/src/plugins/guest-app/SasGamesStep.jsx` | C | Rules 22-24 |
 | GuestFlow | `client/src/plugins/guest-app/index.js` | T | The two contributions |
 | guest | `server/src/plugins/guest-app/apps/guest/src/pages/GamesPage.jsx` | C | Shelf, filters, sheet; lazy chunk |
@@ -183,7 +198,8 @@ created generic: none; specific: the four above.
 | POST | `/public/v1/guest/games/:id/order` | `{ orderId, status }` or `{ orderId, paymentUrl }` | `{ payment: card \| note }`, `Idempotency-Key`; refusals of `reserve`, `CARD_UNAVAILABLE`, `SHOP_CLOSED` |
 | POST | `/public/v1/guest/games/loans/:id/cancel` | fresh list | Own free reservation only |
 | GET | `/api/guest-app/game-loans` | `{ summary, toHand, out, games, stays }` | Admin and reception |
-| POST | `/api/guest-app/game-loans` | fresh view | `{ gameId, reservationId, billing }`; `billing` (`note`, `free`) required for a paid game not ordered yet |
+| POST | `/api/guest-app/game-loans` | `{ view, message, undoIds }` | `{ gameIds, reservationId, billing, acceptedTotalCents }` (rules 41-43). Paid games not ordered and no `billing`, or a total that moved: `422 BILLING_REQUIRED` `{ toSettle: { games: [{ id, name, priceLabel }], totalCents, totalLabel } }`. A refusal of one game carries its `gameId` |
+| POST | `/api/guest-app/game-loans/undo` | fresh view | `{ loanIds }` (rule 44). Admin and reception |
 | POST | `/api/guest-app/game-loans/:id/:action` | fresh view | `hand`, `return`, `missing` (`{ bill }`), `cancel`, `undo`, `scrap` (admin) |
 | POST | `/api/guest-app/games/import` | `201 { games }` / `422 { errors }` | Admin; drafts |
 | GET | `/api/guest-app/games/recipe` | `.zip` | Admin |
@@ -194,6 +210,7 @@ created generic: none; specific: the four above.
 `published` (default 0), `createdAt`, `updatedAt`.
 `guest_game_loans`: `id`, `gameId`, `reservationId`, `status` (`reserved`, `out`, `returned`, `cancelled`), `reservedAt`, `outAt`, `missingAt`, `closedAt`, `orderId`, `billing` (`card`, `note`, `free`),
 `saleRef`, `replacementRef` (the note's lines, by stable key), `lastGesture` (`hand`, `gift`, `return`: what « Annuler » of the toast takes back, once). A paid game with no copy is known by its order alone. Index on `(gameId, status)`.
+The gift of several games adds no column: each game keeps its own loan (rule 42).
 New tables only, idempotent; no existing row changes. Both join the list erased with the plugin's data.
 
 ## 6. UI / UX
@@ -202,6 +219,7 @@ Interactive mock-up: `docs/specs/guest-app-game-library.html` (the phone, the ho
 
 - Guest: two columns on a phone, three from 900 px, four on a desktop; one sticky band for the name and « Qui joue ? », the same width as the shelf (mock-up `docs/specs/guest-app-game-library-filters.html`); the sheet becomes a centred dialog from 900 px.
 - Home line: buttons under the text on a phone; the dialog is full screen on `xs`; « Remis » / « Rendu » are 44 px high.
+- « Donner des jeux » (mock-up `docs/specs/guest-app-game-library-give-several.html`): a checkbox at the start of each row, the whole row is the target (56 px); « Choisir le client · N jeux » stays in the dialog's action bar, at the bottom, at full width on a phone, disabled while nothing is ticked.
 - SAS: « Pas rendu » left, « Rendu » right, under the game on a phone.
 - Studio: the list and the open game side by side from 1 100 px, each scrolling on its own in the height of the screen, so that the last game of a long list opens in view; stacked below, where choosing a game brings its editor to the screen. Empty: « Aucun jeu » with « Ajouter un jeu ».
 - No page is added to GuestFlow, so no `PageActionBar`.
@@ -214,6 +232,7 @@ Interactive mock-up: `docs/specs/guest-app-game-library.html` (the phone, the ho
   one push per request; the VAT of the line equal to an option's.
 - Studio: the lodging's « Modules » offers the library, read and saved; « Mon bain » does not.
 - Guest: the search by name (accents, case), each filter and their combination, the cross and « Effacer les filtres », bounds of an age range, empty result, each state of the action, offline.
+- Several games (rules 41-44): three given in one call; the last one taken, nothing written; free, paid and ordered games mixed, one total, one line each; a price changed meanwhile; undo of the whole gift, once; the reception allowed; ticks kept through a search and a refusal; a phone at ≤ 600 px by hand.
 - GuestFlow: give in two touches, undo, a guest gone meanwhile; the SAS step hidden, waiting, answered.
 - Order: accents, case, numbers; each language of the guest; a new game still open once saved. Counter: after a game goes online, then is removed.
 - Studio: each game opens from its top; refusals on their field, photos reordered, copies below the loans.
@@ -227,7 +246,8 @@ Interactive mock-up: `docs/specs/guest-app-game-library.html` (the phone, the ho
 
 ## 9. Open questions
 
-None.
+- **Q10** Several paid games in one gift: one answer for all (proposed, rule 43), or one answer per game.
+- **Q11** One of the games is no longer free: nothing is given and the game is named (proposed, rule 42), or the others are given.
 
 ### Resolved (2027-01-01, Adrien)
 
