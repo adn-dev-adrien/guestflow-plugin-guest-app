@@ -46,7 +46,9 @@ const guestAppApi = {
   setEvPayer: (reservationId, { fromSession = false, expectedPayerId }) => call('/ev-charging/payer', { method: 'PUT', body: { reservationId, fromSession, expectedPayerId } }),
   // specs/guest-app/guest-app-game-library.md rules 15-19, 22-24 — who holds which game; `action` is `hand`, `return`, `missing` (`{ bill }`), `cancel`, `undo` or `scrap`.
   getGameLoans: () => call('/game-loans'),
-  giveGame: (body) => call('/game-loans', { method: 'POST', body }),
+  // Rules 41-44 — `{ gameIds, reservationId, billing?, acceptedTotalCents? }`, all the games or none; `undoGameLoans` takes a whole gift back.
+  giveGames: (body) => call('/game-loans', { method: 'POST', body }),
+  undoGameLoans: (loanIds) => call('/game-loans/undo', { method: 'POST', body: { loanIds } }),
   gameLoanAction: (id, action, body = {}) => call(`/game-loans/${id}/${action}`, { method: 'POST', body }),
   getOrders: (status = 'todo') => call(`/orders?status=${encodeURIComponent(status)}`),
   // Rule 87 — an unpaid order of the arrival SAS changed: `{ lines, removeSessions, removeMornings, removeOrder }`.

@@ -7,7 +7,7 @@
 const crypto = require('crypto');
 const sdk = require('../sdk');
 const { addDays, parisDate } = require('./currentStay');
-const { GameRefusal } = require('./games');
+const { GameRefusal, amountLabel, staffWords } = require('./games');
 const { hasArrived, hasLeft } = require('./residence');
 const { isGameOrder } = require('./models/ordersModel');
 
@@ -232,28 +232,64 @@ function createGameLoans({
 
   const handOver = (loan, at) => games().updateLoan(loan.id, { status: 'out', outAt: at.toISOString(), lastGesture: 'hand' });
 
-  /** Rule 16 — « Donner un jeu »: the stay's own reservation becomes the loan. */
-  const give = ({ gameId, reservationId, billing }) => transaction(() => {
-    const at = now();
-    if (!resident(stayOf(reservationId), at)) throw new GameRefusal('NOT_IN_RESIDENCE');
-    const own = heldBy(reservationId, gameId, at);
+  /** Rule 42 — the refusal of one game of a gift names it. */
+  function ofGame(refusal, gameId) {
+    const words = staffWords(refusal);
+    const name = games().get(gameId)?.name.fr || 'Jeu';
+    const named = new GameRefusal(refusal.code, { status: refusal.status, message: `« ${name} » : ${words[0].toLowerCase()}${words.slice(1)}` });
+    named.gameId = gameId;
+    return named;
+  }
+
+  /** Rule 42 — whether one game can be given to the stay, written nowhere. → `{ own }` (already theirs) or `{ game, covering }`. */
+  function judgeGift(reservationId, gameId, at) {
+    try {
+      const own = heldBy(reservationId, gameId, at);
+      if (own) return { own };
+      const game = offeredGame(gameId);
+      if (game.copies < 1) throw new GameRefusal('GAME_NOT_FOUND');
+      judgeStock(game, reservationId, at, { bounded: false });
+      return { game, covering: game.priceCents ? coveringOf(reservationId, game.id) : null };
+    } catch (err) {
+      if (err instanceof GameRefusal) throw ofGame(err, gameId);
+      throw err;
+    }
+  }
+
+  /** Rule 43 — one question for the paid games of a gift nothing pays yet: asked without an answer, or when the total accepted is no longer the one to pay. */
+  function judgeSettlement(unpaid, billing, acceptedTotalCents) {
+    if (!unpaid.length || billing === 'free') return;
+    const totalCents = unpaid.reduce((sum, game) => sum + game.priceCents, 0);
+    if (billing === 'note' && acceptedTotalCents === totalCents) return;
+    const refusal = new GameRefusal('BILLING_REQUIRED');
+    refusal.toSettle = {
+      games: unpaid.map((game) => ({ id: game.id, name: game.name.fr, priceLabel: amountLabel(game.priceCents) })), totalCents, totalLabel: amountLabel(totalCents),
+    };
+    throw refusal;
+  }
+
+  function giveOne({ own, game, covering }, { reservationId, billing, at }) {
     // Already theirs: nothing is written, so nothing is there to undo.
     if (own) return own.status === 'reserved' ? handOver(own, at) : { ...own, lastGesture: null };
-    const game = offeredGame(gameId);
-    if (game.copies < 1) throw new GameRefusal('GAME_NOT_FOUND');
-    judgeStock(game, reservationId, at, { bounded: false });
     const gift = {
       gameId: game.id, reservationId: Number(reservationId), status: 'out', outAt: at.toISOString(), lastGesture: 'gift',
     };
-    const covering = game.priceCents ? coveringOf(reservationId, game.id) : null;
     if (!game.priceCents || covering) return games().insertLoan({ ...gift, ...(covering || {}) });
     if (billing === 'free') return games().insertLoan({ ...gift, billing: 'free' });
-    if (billing !== 'note') throw new GameRefusal('BILLING_REQUIRED');
     let loan = null;
     sellOrderOnNote({
       reservationId: Number(reservationId), game, at, within: (order, saleRef) => { loan = games().insertLoan({ ...gift, billing: 'note', orderId: order.id, saleRef }); },
     });
     return loan;
+  }
+
+  /** Rules 16, 41-43 — « Donner des jeux »: all the games or none; the stay's own reservation becomes the loan. → the loans, in the order asked. */
+  const give = ({ gameIds, reservationId, billing, acceptedTotalCents }) => transaction(() => {
+    const at = now();
+    if (!resident(stayOf(reservationId), at)) throw new GameRefusal('NOT_IN_RESIDENCE');
+    const judged = gameIds.map((gameId) => judgeGift(reservationId, gameId, at));
+    judgeSettlement(judged.filter((j) => j.game?.priceCents && !j.covering).map((j) => j.game), billing, acceptedTotalCents);
+    return judged.map((gift) => giveOne(gift, { reservationId, billing, at }));
   });
 
   const hand = (loanId) => transaction(() => {
@@ -340,10 +376,7 @@ function createGameLoans({
     return games().updateLoan(loan.id, { status: 'cancelled', closedAt: now().toISOString() });
   });
 
-  /** Rule 17 — « Annuler » of the toast: the last hand-over, return or direct gift, once. */
-  const undo = (loanId, { actor = null } = {}) => transaction(() => {
-    const loan = loanOf(loanId);
-    const at = now();
+  function takeBack(loan, at, actor) {
     if (loan.lastGesture === 'hand') return games().updateLoan(loan.id, { status: 'reserved', outAt: null, lastGesture: null });
     if (loan.lastGesture === 'gift') {
       if (loan.saleRef) cancelOrder(loan.orderId, at, actor);
@@ -355,6 +388,17 @@ function createGameLoans({
       return games().updateLoan(loan.id, { status: 'out', closedAt: null, lastGesture: null });
     }
     return loan;
+  }
+
+  /** Rule 17 — « Annuler » of the toast: the last hand-over, return or direct gift, once. */
+  const undo = (loanId, { actor = null } = {}) => transaction(() => takeBack(loanOf(loanId), now(), actor));
+
+  /** Rule 44 — « Annuler » of a gift: every loan the gift still stands for, once. → how many were taken back. */
+  const undoGift = (loanIds, { actor = null } = {}) => transaction(() => {
+    const at = now();
+    const standing = loanIds.map(loanOf).filter((loan) => loan.status === 'out' && ['gift', 'hand'].includes(loan.lastGesture));
+    standing.forEach((loan) => takeBack(loan, at, actor));
+    return standing.length;
   });
 
   /** Rule 19 — « Retirer du stock »: the loan is closed and the library has one copy fewer. */
@@ -389,7 +433,7 @@ function createGameLoans({
   }
 
   return {
-    cancel, cancelOwn, coveringOf, departureLoans, freeOf, give, giveBack, hand, held, judgeOrder, missing, orderOnNote, ownGames, paid, reserve, resident, residents, scrap, stayGone, stayOf, stayOver, undo, unanswered,
+    cancel, cancelOwn, coveringOf, departureLoans, freeOf, give, giveBack, hand, held, judgeOrder, missing, orderOnNote, ownGames, paid, reserve, resident, residents, scrap, stayGone, stayOf, stayOver, undo, undoGift, unanswered,
     orderCancelled: (orderId) => games().releaseOrder(orderId, now()),
     waitsHandOver: (orderId) => games().waitsHandOver(orderId),
   };

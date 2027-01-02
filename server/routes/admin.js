@@ -61,6 +61,7 @@ function buildAdminRouter({
   // specs/guest-app/guest-app-game-library.md §4.3 — the loans (admin and reception), and the library's recipe.
   router.get('/game-loans', games.read);
   router.post('/game-loans', games.give);
+  router.post('/game-loans/undo', games.undoGift);
   router.post('/game-loans/:id/:action', games.act);
   router.post('/games/import', games.receiveRecipe, games.importRecipe);
   router.get('/games/recipe', games.exportRecipe);

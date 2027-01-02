@@ -778,6 +778,7 @@ function register(ctx) {
     // specs/guest-app/guest-app-game-library.md rules 15, 40 — the loans are the reception's too; « Retirer du stock », the Studio and the recipe are not.
     { method: 'GET', re: /^\/guest-app\/game-loans$/ },
     { method: 'POST', re: /^\/guest-app\/game-loans$/ },
+    { method: 'POST', re: /^\/guest-app\/game-loans\/undo$/ },
     { method: 'POST', re: /^\/guest-app\/game-loans\/\d+\/(hand|return|missing|cancel|undo)$/ },
   ]);
   // Rule 9bis (a) — the SAS « Portail » step becomes « Mon séjour » while this stay has a link to show; rule 71 — the

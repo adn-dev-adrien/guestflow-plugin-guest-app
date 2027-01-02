@@ -9,7 +9,7 @@ const {
 } = fx;
 
 const act = (ctx, id, action, body = {}) => ctx.call('POST', `${ADMIN}/game-loans/${id}/${action}`, body);
-const give = (ctx, gameId, extra = {}) => ctx.call('POST', `${ADMIN}/game-loans`, { gameId, reservationId: ctx.stayId, ...extra });
+const give = (ctx, gameId, extra = {}) => ctx.call('POST', `${ADMIN}/game-loans`, { gameIds: [gameId], reservationId: ctx.stayId, ...extra });
 const withStay = (name, fn, options) => test(name, async () => {
   reset();
   const ctx = await open(options);
@@ -18,7 +18,7 @@ const withStay = (name, fn, options) => test(name, async () => {
 
 withStay('rule 24: « Rendu » touched by mistake goes back to « Pas rendu » and is billed', async (ctx) => {
   const game = addGame({ replacementCents: 2500 });
-  const id = (await give(ctx, game.id)).body.undoId;
+  const id = (await give(ctx, game.id)).body.undoIds[0];
   await act(ctx, id, 'return');
   const out = await act(ctx, id, 'missing', { bill: true });
   assert.equal(out.status, 200, JSON.stringify(out.body));
@@ -27,7 +27,7 @@ withStay('rule 24: « Rendu » touched by mistake goes back to « Pas rendu » a
 
 withStay('rule 24: not when the copy left with another guest meanwhile', async (ctx) => {
   const game = addGame({ replacementCents: 2500 });
-  const id = (await give(ctx, game.id)).body.undoId;
+  const id = (await give(ctx, game.id)).body.undoIds[0];
   await act(ctx, id, 'return');
   const other = await open({ propertyId: 2 });
   try {
@@ -47,7 +47,7 @@ withStay('rule 35: an unfinished card payment gives way to the next order, whoev
 
   const given = addGame({ priceCents: 400, name: 'Donné' });
   const third = (await order(ctx, given.id, 'card')).body.data.orderId;
-  assert.equal((await give(ctx, given.id, { billing: 'note' })).status, 200);
+  assert.equal((await give(ctx, given.id, { billing: 'note', acceptedTotalCents: 400 })).status, 200);
   assert.equal(orderRow(third).status, 'abandoned');
 });
 
@@ -99,7 +99,7 @@ withStay('rule 37: a line settled mid-stay stays on the note, its reservation is
 
 withStay('rule 16: a game given twice to the same guest offers nothing to undo', async (ctx) => {
   const game = addGame({ priceCents: 400, copies: 2 });
-  assert.ok((await give(ctx, game.id, { billing: 'note' })).body.undoId);
-  const again = await give(ctx, game.id, { billing: 'note' });
-  assert.deepEqual([again.status, again.body.undoId, loanRows().length, gameLines(ctx.stayId).length], [200, null, 1, 1]);
+  assert.ok((await give(ctx, game.id, { billing: 'note', acceptedTotalCents: 400 })).body.undoIds.length);
+  const again = await give(ctx, game.id, { billing: 'note', acceptedTotalCents: 400 });
+  assert.deepEqual([again.status, again.body.undoIds, loanRows().length, gameLines(ctx.stayId).length], [200, [], 1, 1]);
 });

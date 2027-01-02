@@ -1,25 +1,24 @@
 /**
  * GameLoansHomeLine — the « Ludothèque » line of the home (specs/guest-app/guest-app-game-library.md rules 15-19, 38), a `dashboard.status`
- * contribution: the games to hand over, those the guests hold, and « Donner un jeu » (the game, then the stay; a paid game the stay has not
- * ordered asks how it is settled). Every sentence, count and right is the server's (`/api/guest-app/game-loans`), read every 30 s while the
+ * contribution: the games to hand over, those the guests hold, and « Donner des jeux » (`GiveGamesDialog`). Every sentence, count and right is the server's (`/api/guest-app/game-loans`), read every 30 s while the
  * page is visible. Not drawn while `available` is false.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Card, CardContent, List, ListItemButton, ListItemText, Stack, TextField, Typography,
+  Box, Button, Card, CardContent, Typography,
 } from '@mui/material';
 import CasinoOutlinedIcon from '@mui/icons-material/CasinoOutlined';
 import {
-  ErrorAlert, FormDialog, StatusBadge, useAppDialogs, useToast,
+  ErrorAlert, StatusBadge, useAppDialogs, useToast,
 } from '../sdk';
 import guestAppApi from './guestAppApi';
 import GamePhoto from './GamePhoto';
+import GiveGamesDialog from './GiveGamesDialog';
 import { GAMES_MOVED } from './gamesMoved';
 
 const POLL_MS = 30 * 1000;
 const touch = { minHeight: 44 };
 const figures = { fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' };
-const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 function useGameLoans() {
   const [view, setView] = useState(null);
@@ -44,90 +43,6 @@ function useGameLoans() {
     return () => { clearInterval(timer); window.removeEventListener(GAMES_MOVED, reload); seq.current += 1; };
   }, [reload]);
   return { view, error, reload, put };
-}
-
-function Pick({ onClick, disabled, photo, primary, secondary }) {
-  return (
-    <ListItemButton onClick={onClick} disabled={disabled} sx={{ minHeight: 56, gap: 1.5, px: 1, borderRadius: 1 }}>
-      {photo !== undefined && <GamePhoto src={photo} size={44} />}
-      <ListItemText primary={primary} secondary={secondary} sx={figures} />
-    </ListItemButton>
-  );
-}
-
-/** Rules 16, 38 — the game, then the stay: done. `give` resolves to the refusal's sentence, or to nothing. */
-function GiveGameDialog({ view, busy, give, onClose }) {
-  const [search, setSearch] = useState('');
-  const [gameId, setGameId] = useState(null);
-  const [stayId, setStayId] = useState(null);
-  const [refusal, setRefusal] = useState(null);
-  const game = view.games.find((g) => g.id === gameId);
-  const stay = view.stays.find((s) => s.reservationId === stayId);
-  const found = view.games.filter((g) => plain(g.name).includes(plain(search)));
-
-  const send = async (reservationId, billing) => {
-    setRefusal(null);
-    const said = await give({ gameId, reservationId, ...(billing && { billing }) });
-    if (said) { setRefusal(said); setGameId(null); setStayId(null); }
-  };
-  const toStay = (s) => {
-    if (game.priceLabel && !s.orderedGameIds.includes(game.id)) setStayId(s.reservationId);
-    else send(s.reservationId);
-  };
-
-  let body;
-  if (!game) {
-    body = (
-      <Stack spacing={1}>
-        {/* The client SDK exports no SearchField: a plain search field, 16 px so iOS does not zoom. */}
-        <TextField
-          type="search"
-          size="small"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Chercher un jeu"
-          slotProps={{ htmlInput: { 'aria-label': 'Chercher un jeu', autoComplete: 'off' } }}
-          sx={{ '& input': { fontSize: 16, minHeight: 28 } }}
-        />
-        {found.length === 0 && <Typography color="text.secondary">Aucun jeu à ce nom.</Typography>}
-        <List disablePadding>
-          {found.map((g) => <Pick key={g.id} photo={g.photo} primary={g.name} secondary={g.freeLabel} disabled={g.free < 1} onClick={() => setGameId(g.id)} />)}
-        </List>
-      </Stack>
-    );
-  } else if (stay) {
-    body = (
-      <Stack spacing={1.5}>
-        <Typography sx={figures}>{`${game.name} est payant : ${game.priceLabel} pour ${stay.guestName}.`}</Typography>
-        <Button variant="contained" sx={touch} disabled={busy} onClick={() => send(stay.reservationId, 'note')}>{`Ajouter ${game.priceLabel} à la note`}</Button>
-        <Button variant="outlined" sx={touch} disabled={busy} onClick={() => send(stay.reservationId, 'free')}>Offrir</Button>
-      </Stack>
-    );
-  } else {
-    body = (
-      <Stack spacing={1}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <GamePhoto src={game.photo} />
-          <Typography sx={{ flex: 1, minWidth: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{game.name}</Typography>
-          <Button sx={touch} disabled={busy} onClick={() => setGameId(null)}>Changer</Button>
-        </Box>
-        <Typography variant="subtitle2">À qui ? Les clients sur place</Typography>
-        {view.stays.length === 0 && <Typography color="text.secondary">Aucun client sur place.</Typography>}
-        <List disablePadding>
-          {view.stays.map((s) => <Pick key={s.reservationId} primary={s.guestName} secondary={s.lodgingName} disabled={busy} onClick={() => toStay(s)} />)}
-        </List>
-      </Stack>
-    );
-  }
-
-  return (
-    <FormDialog open onClose={onClose} title="Donner un jeu" maxWidth="xs" hideSubmit>
-      <Stack spacing={1.5} sx={{ pt: 0.5 }}>
-        {refusal && <Alert severity="error">{refusal}</Alert>}
-        {body}
-      </Stack>
-    </FormDialog>
-  );
 }
 
 function Loans({ title, loans, children }) {
@@ -170,32 +85,41 @@ export default function GameLoansHomeLine() {
   // A second touch lands before the buttons are drawn disabled.
   const sending = useRef(false);
 
-  // Resolves to the server's refusal, or to nothing once done.
+  // Resolves to `{ error }` (`error` unset once done), or to nothing while another request is on its way.
   const run = async (request) => {
     if (sending.current) return undefined;
     sending.current = true;
     setBusy(true);
     try {
-      const { view: next, message, undoId } = await request();
+      const {
+        view: next, message, undoId, undoIds,
+      } = await request();
       put(next);
-      showSuccess(message, undoId ? { label: 'Annuler', onClick: () => act(undoId, 'undo') } : null);
-      return undefined;
-    } catch (err) {
+      // One loan after « Remis » / « Rendu », the whole gift after « Donner des jeux » (rule 44).
+      let undo = null;
+      if (undoId) undo = () => act(undoId, 'undo');
+      else if (undoIds?.length) undo = () => report(() => guestAppApi.undoGameLoans(undoIds));
+      showSuccess(message, undo ? { label: 'Annuler', onClick: undo } : null);
+      return {};
+    } catch (error) {
       reload();
-      return err.message || 'Le changement n’a pas pu être enregistré.';
+      return { error };
     } finally {
       sending.current = false;
       setBusy(false);
     }
   };
-  async function act(id, action) {
-    const refusal = await run(() => guestAppApi.gameLoanAction(id, action));
-    if (refusal) showError(refusal);
+  async function report(request) {
+    const done = await run(request);
+    if (done?.error) showError(done.error.message || 'Le changement n’a pas pu être enregistré.');
+  }
+  function act(id, action) {
+    return report(() => guestAppApi.gameLoanAction(id, action));
   }
   const give = async (body) => {
-    const refusal = await run(() => guestAppApi.giveGame(body));
-    if (!refusal) setGiving(false);
-    return refusal;
+    const done = await run(() => guestAppApi.giveGames(body));
+    if (done && !done.error) setGiving(false);
+    return done?.error;
   };
   const scrap = async (loan) => {
     const ok = await confirm({
@@ -220,7 +144,7 @@ export default function GameLoansHomeLine() {
               <Typography sx={{ fontWeight: 600, ...figures }}>{view.summary}</Typography>
             </Box>
           </Box>
-          <Button variant="contained" sx={touch} onClick={() => setGiving(true)}>Donner un jeu</Button>
+          <Button variant="contained" sx={touch} onClick={() => setGiving(true)}>Donner des jeux</Button>
         </Box>
         <Loans title="À remettre" loans={view.toHand}>
           {(loan, button) => (
@@ -240,7 +164,7 @@ export default function GameLoansHomeLine() {
           )}
         </Loans>
       </CardContent>
-      {giving && <GiveGameDialog view={view} busy={busy} give={give} onClose={() => setGiving(false)} />}
+      {giving && <GiveGamesDialog view={view} busy={busy} give={give} onClose={() => setGiving(false)} />}
     </Card>
   );
 }

@@ -9,7 +9,7 @@ import GameLoansHomeLine from '../GameLoansHomeLine';
 import { renderWith } from './evChargingFixtures';
 import { loan, view } from './gameLoanFixtures';
 
-vi.mock('../guestAppApi', () => ({ default: { getGameLoans: vi.fn(), gameLoanAction: vi.fn(), giveGame: vi.fn() } }));
+vi.mock('../guestAppApi', () => ({ default: { getGameLoans: vi.fn(), gameLoanAction: vi.fn(), giveGames: vi.fn() } }));
 
 const line = () => screen.findByRole('region', { name: 'Ludothèque' });
 

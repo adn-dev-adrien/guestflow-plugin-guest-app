@@ -1,5 +1,5 @@
 // The loans view as the server words it (`GET /api/guest-app/game-loans`), shared by the « Ludothèque » suites.
-export const jean = { reservationId: 7, guestName: 'Jean Martin', lodgingName: 'Le Gîte', orderedGameIds: [] };
+export const jean = { reservationId: 7, guestName: 'Jean Martin', lodgingName: 'Le Gîte' };
 
 export const uno = { id: 1, name: 'Uno', photo: null, freeLabel: '1 sur 2 disponible', free: 1, priceLabel: null, holders: [] };
 export const escape = { id: 2, name: 'Énigme au château', photo: null, freeLabel: '1 sur 1 disponible', free: 1, priceLabel: '4,00 €', holders: [] };
