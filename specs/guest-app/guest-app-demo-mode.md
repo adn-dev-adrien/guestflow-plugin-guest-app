@@ -186,6 +186,12 @@ heating joins that pattern.
     « Il manque l'adresse de l'application (Paramètres › Intégrations). » (one shared constant: the demo link, the lodging QR poster,
     a stay link, a bath session link); on the Application screen itself the « Lien de démo » field says
     « Adresse de l'app clients à renseigner dans Paramètres › Intégrations. » **once**: the QR posters carry no warning badge of their own (the same information never twice on a screen; their print buttons are simply disabled), loop r3. Test: `studio-app-address.unit.test.js`.
+34. _(2027-01-02, asked by Adrien)_ **The demo opens from the Studio's top bar.** On every Studio screen, a phone icon beside « Retour à GuestFlow »
+    (« Ouvrir la démo de l’appli séjour ») opens the demo in a new tab, on a phone as on a desktop. It is a plain link to
+    `GET /studio/demo-link?open=1`, which redirects to the live demo link, created on first need: a link regenerated since the Studio was
+    loaded is never the one opened. While the app has no address it redirects to the Application screen, which says where to enter it
+    (rule 33). Code: `server/src/plugins/guest-app/apps/studio/src/components/StudioShell.jsx`,
+    `server/src/plugins/guest-app/controllers/studioSettingsController.js`. Tests: `studio-demo-shortcut.unit.test.js`, `StudioShell.demo-shortcut.test.jsx`.
 
 **Edge cases:**
 - A lodging disabled while shown → the next request falls back to the first enabled lodging; none left → rule 4.
