@@ -9,7 +9,7 @@ import GameLoansHomeLine from '../GameLoansHomeLine';
 import { GAMES_MOVED } from '../gamesMoved';
 import { renderWith } from './evChargingFixtures';
 import {
-  escape, jean, taken, uno, view,
+  escape, jean, slowFingers, taken, uno, view,
 } from './gameLoanFixtures';
 
 vi.mock('../guestAppApi', () => ({
@@ -33,10 +33,14 @@ const poll = async (next) => {
   await act(async () => { window.dispatchEvent(new Event(GAMES_MOVED)); });
 };
 
+let clock;
 beforeEach(() => {
   vi.clearAllMocks();
+  clock = slowFingers();
   guestAppApi.giveGames.mockResolvedValue({ view: view(), message: '2 jeux remis à Jean Martin.', undoIds: [12, 13] });
 });
+
+afterEach(() => clock.mockRestore());
 
 it('rule 41: games ticked, then the guest: one call, the dialog closes', async () => {
   await open();
@@ -76,10 +80,9 @@ it('rule 41: the keyboard ticks a row; a game with no free copy is disabled', as
   expect(box(/Uno/)).toHaveAttribute('aria-checked', 'true');
 });
 
-it('rule 41: a ticked game that runs out can still be unticked; one gone from the view is no longer counted', async () => {
+it('rule 41: a ticked game that runs out can still be unticked', async () => {
   await open();
   await tick(/Uno/);
-  await tick(/Énigme/);
   await poll({ games: [{ ...uno, free: 0, freeLabel: '0 sur 2 disponible' }, taken] });
   expect(screen.getByRole('button', { name: 'Choisir le client · 1 jeu' })).toBeEnabled();
   expect(box(/Uno/)).not.toHaveAttribute('aria-disabled');
@@ -110,4 +113,28 @@ it('rule 42: a refusal about the stay keeps every game ticked', async () => {
   expect(await screen.findByText('Ce voyageur n’est pas sur place.')).toBeInTheDocument();
   await press('Changer les jeux');
   expect(box(/Uno/)).toHaveAttribute('aria-checked', 'true');
+});
+
+it('rule 42: a ticked game gone from the view stays in the gift, for the server to refuse it by its name', async () => {
+  guestAppApi.giveGames.mockRejectedValueOnce(refused('« Énigme au château » : ce jeu n’est plus proposé.', { code: 'GAME_NOT_FOUND', gameId: 2 }));
+  await open();
+  await tick(/Uno/);
+  await tick(/Énigme/);
+  await poll({ games: [uno, taken] });
+  expect(box(/Énigme/)).toHaveTextContent('Plus proposé');
+  await press('Choisir le client · 2 jeux');
+  await press(/Jean Martin/);
+  expect(guestAppApi.giveGames).toHaveBeenCalledWith({ gameIds: [1, 2], reservationId: 7 });
+  expect(await screen.findByText('« Énigme au château » : ce jeu n’est plus proposé.')).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: /Énigme/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Choisir le client · 1 jeu' })).toBeEnabled();
+});
+
+it('rule 41: the second tap of a double tap on « Choisir le client » does not close the dialog', async () => {
+  await open();
+  await tick(/Uno/);
+  clock.mockRestore();
+  await press('Choisir le client · 1 jeu');
+  await press('Annuler');
+  expect(screen.getByRole('list', { name: 'Jeux choisis' })).toHaveTextContent('Uno');
 });

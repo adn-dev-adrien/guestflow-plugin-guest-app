@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | Implemented — 2026-12-31 (guest-app 1.44.0), filter band and Modules switch 2027-01-01 (1.47.0). several games given at once 2027-01-02 (rules 41-44) |
+| **Status** | Implemented — 2026-12-31 (guest-app 1.44.0), filter band and Modules switch 2027-01-01 (1.47.0), several games given at once 2027-01-02 (rules 41-44) |
 | **Branch** | `feature/guest-app-game-library` |
 | **Created** | 2026-12-31 |
 | **Author** | Adrien |
@@ -126,8 +126,9 @@ Rules marked (Qn) carry Adrien's answers of 2026-12-31 (§9). Rules marked (Pn) 
 Rules 41 to 44 replace the « touch the game, touch the guest » of rule 16 and extend rules 17 and 38. Everything else of those rules holds.
 
 41. « Donner des jeux » (the home's button and the dialog's title): the operator ticks one or several games, then « Choisir le client · 3 jeux », then touches the guest: done. A search never unticks a game.
-    The guest's step recalls the games ticked, and « Changer les jeux » goes back to them, still ticked. One copy of a game per gift, 50 games at most.
+    The guest's step recalls the games ticked, and « Changer les jeux » goes back to them, still ticked. A tap within 0.4 s of a new step is the end of a double tap: it does nothing. One copy of a game per gift, 50 games at most.
 42. The games of one gift are written in one transaction, on the server: all are given, or none. A refusal names the game at fault, unticks it and keeps the others ticked (Q11).
+    A ticked game taken offline meanwhile stays in the gift, shown « Plus proposé », so that the server refuses it by its name.
     A game the guest had reserved becomes the loan, one they already hold changes nothing, as in rule 16.
 43. Paid games of the gift not ordered yet ask one question for all of them: « Ajouter 7,50 € à la note » or « Offrir » (Q10). The total is the server's, and each game keeps its own order and its own line on the note.
     The price accepted is the one shown: a price changed meanwhile asks again.

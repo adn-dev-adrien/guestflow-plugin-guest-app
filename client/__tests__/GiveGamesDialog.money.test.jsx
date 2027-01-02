@@ -1,13 +1,13 @@
 // specs/guest-app/guest-app-game-library.md rules 43, 44 — the one question on the paid games, and « Annuler » of the whole gift.
 import React from 'react';
 import {
-  act, screen, waitFor, within,
+  act, fireEvent, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import guestAppApi from '../guestAppApi';
 import GameLoansHomeLine from '../GameLoansHomeLine';
 import { renderWith } from './evChargingFixtures';
-import { view } from './gameLoanFixtures';
+import { slowFingers, view } from './gameLoanFixtures';
 
 vi.mock('../guestAppApi', () => ({
   default: {
@@ -32,7 +32,9 @@ const toGuest = async () => {
 };
 const body = { gameIds: [1, 2], reservationId: 7 };
 
-beforeEach(() => vi.clearAllMocks());
+let clock;
+beforeEach(() => { vi.clearAllMocks(); clock = slowFingers(); });
+afterEach(() => clock.mockRestore());
 
 it.each([
   ['Ajouter 4,00 € à la note', { billing: 'note', acceptedTotalCents: 400 }],
@@ -67,13 +69,11 @@ it('rule 43: from the question, back to the guest and to the games, ticks kept',
   expect(guestAppApi.giveGames).toHaveBeenCalledTimes(1);
 });
 
-it('rule 44: « Annuler » of the toast takes back the whole gift, and a double touch gives once', async () => {
+it('rule 44: « Annuler » of the toast takes back the whole gift', async () => {
   let done;
   guestAppApi.giveGames.mockReturnValue(new Promise((resolve) => { done = resolve; }));
   guestAppApi.undoGameLoans.mockResolvedValue({ view: view(), message: 'Don annulé.' });
   await toGuest();
-  expect(screen.getByRole('button', { name: /Jean Martin/ })).toHaveAttribute('aria-disabled', 'true');
-  expect(guestAppApi.giveGames).toHaveBeenCalledTimes(1);
   await act(async () => done(given()));
   const toast = (await screen.findByText('2 jeux remis à Jean Martin.')).closest('[role="alert"]');
   await userEvent.click(within(toast).getByRole('button', { name: 'Annuler' }));
@@ -86,4 +86,21 @@ it('rule 44: a gift that changed nothing offers no « Annuler »', async () => {
   await toGuest();
   const toast = (await screen.findByText('Uno remis à Jean Martin.')).closest('[role="alert"]');
   expect(within(toast).queryByRole('button', { name: 'Annuler' })).toBeNull();
+});
+
+it('rule 41: a second touch before the answer gives once', async () => {
+  guestAppApi.giveGames.mockReturnValue(new Promise(() => {}));
+  await toGuest();
+  fireEvent.click(screen.getByRole('button', { name: /Jean Martin/ }));
+  expect(guestAppApi.giveGames).toHaveBeenCalledTimes(1);
+});
+
+it('rule 43: the second tap of a double tap on the guest answers nothing for the paid games', async () => {
+  guestAppApi.giveGames.mockRejectedValueOnce(asks(400, '4,00 €')).mockResolvedValue(given());
+  await toGuest();
+  const offer = await screen.findByRole('button', { name: 'Offrir' });
+  clock.mockRestore();
+  // The question was drawn on the fake clock, which is ahead: a tap now reads as an immediate one.
+  await userEvent.click(offer);
+  expect(guestAppApi.giveGames).toHaveBeenCalledTimes(1);
 });
